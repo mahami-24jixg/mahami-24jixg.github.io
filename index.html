@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1f6f54">
+<meta name="description" content="منظم مهام وأفكار بسيط: ضيف مهامك وهي تترتب حسب معادها، مع تنبيه في الكالندر">
+<title>مهامي - منظم المهام والأفكار</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="مهامي">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f2f4f3; --card: #fff; --field: #fff;
+    --text: #1c2b26; --muted: #5a6b64; --faint: #93a59d;
+    --border: #d8e0dc; --chip: #eef3f0; --chiptext: #40544b;
+    --accent: #1f6f54; --onaccent: #fff;
+    --latebg: #f6d5d0; --latetext: #c0392b;
+    --soonbg: #fdeed3; --soontext: #a86a00;
+    --notifybg: #fff8ec; --notifyborder: #f0dcb8; --notifytext: #6b5420;
+    --donebg: #e6ece9; --star: #e8a13c;
+    --shadow: 0 1px 4px rgba(0,0,0,.07);
+    --shadow2: 0 1px 3px rgba(0,0,0,.06);
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #12181a; --card: #1e292b; --field: #162022;
+    --text: #e8efec; --muted: #9fb3ab; --faint: #6d7f78;
+    --border: #35443f; --chip: #2c3a35; --chiptext: #c4d4cc;
+    --accent: #1f6f54; --onaccent: #fff;
+    --latebg: #472521; --latetext: #ff9d8f;
+    --soonbg: #453818; --soontext: #f0c46b;
+    --notifybg: #2c2717; --notifyborder: #4d4423; --notifytext: #e3cf9a;
+    --donebg: #24312c; --star: #e8a13c;
+    --shadow: 0 1px 4px rgba(0,0,0,.3);
+    --shadow2: 0 1px 3px rgba(0,0,0,.25);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    transition: background .25s, color .25s;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 0 14px 90px; }
+  header {
+    background: var(--accent); color: var(--onaccent);
+    padding: 14px 14px 0; border-radius: 0 0 18px 18px;
+  }
+  .topbar { display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 22px; font-weight: 700; }
+  .tools { display: flex; gap: 6px; }
+  .tools button {
+    border: none; background: rgba(255,255,255,.16); color: #fff;
+    font-family: inherit; font-size: 13px; font-weight: 700;
+    padding: 6px 11px; border-radius: 20px; cursor: pointer;
+  }
+  header .date { font-size: 13px; opacity: .85; margin-top: 2px; }
+  .stats { display: flex; gap: 8px; margin-top: 12px; }
+  .stat {
+    flex: 1; background: rgba(255,255,255,.14); border-radius: 10px;
+    padding: 8px 6px; text-align: center;
+  }
+  .stat b { display: block; font-size: 20px; }
+  .stat span { font-size: 11.5px; opacity: .9; }
+  .stat.late { background: rgba(255,90,90,.28); }
+  .tabs { display: flex; gap: 8px; margin: 12px 0 14px; }
+  .tabs button {
+    flex: 1; border: none; background: rgba(255,255,255,.14); color: #fff;
+    font-family: inherit; font-size: 15px; font-weight: 600;
+    padding: 9px; border-radius: 10px; cursor: pointer;
+  }
+  .tabs button.on { background: #fff; color: var(--accent); }
+
+  form.add, .card-form {
+    background: var(--card); border-radius: 14px; padding: 12px;
+    margin-top: 14px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 8px;
+    transition: background .25s;
+  }
+  input[type=text], textarea, input[type=date], input[type=time], select {
+    border: 1.5px solid var(--border); border-radius: 10px; padding: 10px 12px;
+    font-size: 16px; font-family: inherit; width: 100%;
+    background: var(--field); color: var(--text);
+  }
+  textarea { resize: vertical; min-height: 56px; font-size: 15px; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+  input::placeholder, textarea::placeholder { color: var(--faint); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  label.fld { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  label.fld > span { font-size: 12.5px; color: var(--muted); font-weight: 600; padding-inline-start: 2px; }
+  input[type=date], input[type=time] { min-height: 46px; }
+  .imp-toggle {
+    display: flex; align-items: center; gap: 6px; font-size: 14px;
+    color: var(--muted); cursor: pointer; user-select: none;
+  }
+  .imp-toggle input { width: 18px; height: 18px; accent-color: var(--star); }
+  .btn {
+    border: none; border-radius: 10px; padding: 12px;
+    font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+    background: var(--accent); color: var(--onaccent); width: 100%;
+  }
+  .btn:active { opacity: .85; }
+
+  .search-box { margin-top: 14px; position: relative; }
+  .search-box input { padding-inline-start: 38px; background: var(--card); box-shadow: var(--shadow); border: none; }
+  .search-box .mag { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); font-size: 16px; opacity: .5; }
+
+  .group { margin-top: 18px; }
+  .group h2 {
+    font-size: 14px; color: var(--muted); font-weight: 700;
+    display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+  }
+  .group h2 .n {
+    background: var(--chip); color: var(--chiptext); border-radius: 20px;
+    font-size: 12px; padding: 1px 9px; font-weight: 600;
+  }
+  .group.late h2 { color: var(--latetext); }
+  .group.late h2 .n { background: var(--latebg); color: var(--latetext); }
+
+  .task {
+    background: var(--card); border-radius: 12px; padding: 11px 12px;
+    margin-bottom: 8px; box-shadow: var(--shadow2);
+    display: flex; gap: 10px; align-items: flex-start;
+    transition: background .25s;
+  }
+  .task.imp { border-inline-start: 4px solid var(--star); }
+  .task input[type=checkbox] { width: 21px; height: 21px; margin-top: 3px; accent-color: var(--accent); flex: none; cursor: pointer; }
+  .task .body { flex: 1; min-width: 0; }
+  .task .name { font-size: 16px; font-weight: 600; word-break: break-word; }
+  .task .meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  .chip {
+    font-size: 11.5px; background: var(--chip); color: var(--chiptext);
+    border-radius: 20px; padding: 2px 9px;
+  }
+  .chip.late { background: var(--latebg); color: var(--latetext); font-weight: 700; }
+  .chip.soon { background: var(--soonbg); color: var(--soontext); font-weight: 700; }
+  .task .notes { font-size: 13.5px; color: var(--muted); margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
+  .task .acts { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+  .task .acts button, .task .acts a.dl {
+    border: 1px solid var(--border); background: var(--card); border-radius: 8px;
+    font-family: inherit; font-size: 12px; padding: 5px 9px; cursor: pointer;
+    color: var(--text); text-decoration: none; display: inline-block;
+  }
+  .task .acts button.del { color: var(--latetext); border-color: var(--latebg); }
+  .task.done .name { text-decoration: line-through; opacity: .55; }
+
+  .done-toggle {
+    width: 100%; margin-top: 18px; border: none; background: var(--donebg);
+    border-radius: 12px; padding: 11px; font-family: inherit; font-size: 14px;
+    font-weight: 700; color: var(--chiptext); cursor: pointer; text-align: center;
+  }
+  .empty { text-align: center; color: var(--faint); font-size: 14px; margin-top: 40px; line-height: 1.9; }
+  .empty .big { font-size: 40px; display: block; margin-bottom: 6px; }
+
+  .idea {
+    background: var(--card); border-radius: 12px; padding: 11px 12px; margin-bottom: 8px;
+    box-shadow: var(--shadow2); transition: background .25s;
+  }
+  .idea .t { font-size: 15.5px; font-weight: 600; word-break: break-word; }
+  .idea .x { font-size: 13.5px; color: var(--muted); margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+  .idea .when { font-size: 11px; color: var(--faint); margin-top: 5px; }
+  .idea button.del {
+    border: 1px solid var(--latebg); background: var(--card); color: var(--latetext);
+    border-radius: 8px; font-family: inherit; font-size: 12px; padding: 4px 9px; cursor: pointer; margin-top: 7px;
+  }
+
+  .notify-bar {
+    margin-top: 14px; background: var(--notifybg); border: 1px solid var(--notifyborder);
+    border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--notifytext);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    transition: background .25s;
+  }
+  .notify-bar button {
+    border: none; background: var(--star); color: #fff; border-radius: 8px;
+    font-family: inherit; font-size: 12.5px; font-weight: 700; padding: 7px 12px; cursor: pointer; flex: none;
+  }
+  footer { text-align: center; color: var(--faint); font-size: 12px; margin-top: 34px; line-height: 2; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap" style="padding-bottom:0">
+    <div class="topbar">
+      <h1 data-k="appTitle"></h1>
+      <div class="tools">
+        <button id="themeBtn" onclick="toggleTheme()" aria-label="theme">🌙</button>
+        <button id="langBtn" onclick="toggleLang()" aria-label="language">EN</button>
+      </div>
+    </div>
+    <div class="date" id="todayLine"></div>
+    <div class="stats">
+      <div class="stat"><b id="stToday">0</b><span data-k="stToday"></span></div>
+      <div class="stat"><b id="stWeek">0</b><span data-k="stWeek"></span></div>
+      <div class="stat late"><b id="stLate">0</b><span data-k="stLate"></span></div>
+    </div>
+    <div class="tabs">
+      <button id="tabTasks" class="on" onclick="switchTab('tasks')" data-k="tabTasks"></button>
+      <button id="tabIdeas" onclick="switchTab('ideas')" data-k="tabIdeas"></button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ===== TASKS TAB ===== -->
+  <div id="pageTasks">
+    <form class="add" id="addForm" onsubmit="return addTask(event)">
+      <input type="text" id="fName" data-k-ph="fName" autocomplete="off" required>
+      <textarea id="fNotes" data-k-ph="fNotes"></textarea>
+      <div class="row">
+        <label class="fld"><span data-k="lblDate"></span><input type="date" id="fDate"></label>
+        <label class="fld"><span data-k="lblTime"></span><input type="time" id="fTime"></label>
+      </div>
+      <div class="row">
+        <select id="fCat">
+          <option value="work" data-k="catWork"></option>
+          <option value="home" data-k="catHome"></option>
+          <option value="other" data-k="catOther" selected></option>
+        </select>
+        <select id="fRepeat">
+          <option value="none" data-k="repNone" selected></option>
+          <option value="daily" data-k="repDaily"></option>
+          <option value="weekly" data-k="repWeekly"></option>
+        </select>
+      </div>
+      <div class="row">
+        <label class="imp-toggle"><input type="checkbox" id="fImp"> <span data-k="impLbl"></span></label>
+        <button class="btn" style="flex:2" type="submit" data-k="addBtn"></button>
+      </div>
+    </form>
+
+    <div class="notify-bar" id="notifyBar">
+      <span data-k="notifyTxt"></span>
+      <button onclick="toggleNotify()" id="notifyBtn" data-k="notifyBtn"></button>
+    </div>
+
+    <div class="search-box">
+      <span class="mag">🔍</span>
+      <input type="text" id="fSearch" data-k-ph="searchPh" oninput="render()">
+    </div>
+
+    <div id="groups"></div>
+    <div class="empty hidden" id="emptyState">
+      <span class="big">🌤️</span>
+      <span data-k="empty1"></span><br><span data-k="empty2"></span>
+    </div>
+
+    <button class="done-toggle hidden" id="doneToggle" onclick="toggleDone()"></button>
+    <div id="doneList" class="hidden"></div>
+  </div>
+
+  <!-- ===== IDEAS TAB ===== -->
+  <div id="pageIdeas" class="hidden">
+    <form class="card-form" onsubmit="return addIdea(event)">
+      <input type="text" id="iTitle" data-k-ph="iTitle" autocomplete="off" required>
+      <textarea id="iText" data-k-ph="iText"></textarea>
+      <button class="btn" type="submit" data-k="ideaBtn"></button>
+    </form>
+    <div id="ideasList" style="margin-top:16px"></div>
+    <div class="empty hidden" id="ideasEmpty">
+      <span class="big">💡</span>
+      <span data-k="iEmpty1"></span><br><span data-k="iEmpty2"></span>
+    </div>
+  </div>
+
+  <footer>
+    <span data-k="foot1"></span><br>
+    <span data-k="foot2"></span>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ================= i18n ================= */
+const STR = {
+  ar: {
+    appTitle: "مهامي ✅", docTitle: "مهامي - منظم المهام والأفكار",
+    stToday: "النهاردة", stWeek: "الأسبوع ده", stLate: "فات معادها",
+    tabTasks: "📋 المهام", tabIdeas: "💡 أفكار وملاحظات",
+    fName: "إيه المهمة؟", fNotes: "تفاصيل أو ملاحظات (اختياري)",
+    lblDate: "التاريخ", lblTime: "الساعة (لو عايز)",
+    catWork: "💼 شغل", catHome: "🏠 بيت", catOther: "📌 تاني",
+    repNone: "مش بتتكرر", repDaily: "🔁 كل يوم", repWeekly: "🔁 كل أسبوع",
+    impLbl: "⭐ مهمة", addBtn: "ضيف المهمة",
+    notifyTxt: "🔔 عايز تنبيه وهو شغال؟ فعلّها وهو هينبهك طالما الصفحة مفتوحة. للتنبيه والصفحة مقفولة: زرار «📅 كالندر بمنبه» على كل مهمة.",
+    notifyBtn: "تفعيل", notifyOn: "شغالة ✅",
+    searchPh: "دوّر في مهامك...",
+    empty1: "مفيش مهام لسه.", empty2: "ضيف أول مهمة من الفورم فوق ☝️",
+    groups: ["⚠️ فات معادها", "النهاردة", "بكرة", "الأسبوع ده", "بعدين", "من غير معاد"],
+    today: "النهاردة", tomorrow: "بكرة", soon: "⏰ قرب ييجي معادها",
+    chipDaily: "🔁 كل يوم", chipWeekly: "🔁 كل أسبوع",
+    calAlarm: "📅 كالندر بمنبه", gcal: "🔗 جوجل كالندر", del: "🗑 امسح",
+    delConfirm: "تمسح «%s»؟",
+    doneToggle: "✔️ المهام اللي خلصت",
+    iTitle: "💡 فكرة أو ملاحظة جديدة...", iText: "تفاصيل أكتر (اختياري)", ideaBtn: "احفظها",
+    iEmpty1: "لسه مفيش أفكار.", iEmpty2: "أي حاجة تيجي على بالك اكتبها هين.",
+    foot1: "كل حاجة بتتحفظ على موبايلك بس، مفيش تسجيل ولا حسابات.",
+    foot2: "💡 تقدر تضيفه لشاشة موبايلك من قائمة المتصفح، هيفتح زي أي أبلكيشن.",
+    noNotif: "المتصفح ده مش بيدعم تنبيهات. استخدم زرار الكالندر على كل مهمة.",
+    notifDenied: "المتصفح رفض الإذن. للتنبيه المضمون استخدم زرار 📅 كالندر بمنبه على كل مهمة.",
+    notifReady: "التنبيهات شغالة طالما الصفحة مفتوحة",
+    locale: "ar-EG", langBtn: "EN"
+  },
+  en: {
+    appTitle: "Mahami ✅", docTitle: "Mahami - Tasks & notes",
+    stToday: "Today", stWeek: "This week", stLate: "Overdue",
+    tabTasks: "📋 Tasks", tabIdeas: "💡 Ideas & notes",
+    fName: "What's the task?", fNotes: "Details or notes (optional)",
+    lblDate: "Date", lblTime: "Time (optional)",
+    catWork: "💼 Work", catHome: "🏠 Home", catOther: "📌 Other",
+    repNone: "No repeat", repDaily: "🔁 Daily", repWeekly: "🔁 Weekly",
+    impLbl: "⭐ Important", addBtn: "Add task",
+    notifyTxt: "🔔 Want alerts while it's open? Turn them on and it will remind you as long as the page is open. For alerts when it's closed: the «📅 Calendar alarm» button on each task.",
+    notifyBtn: "Turn on", notifyOn: "On ✅",
+    searchPh: "Search your tasks...",
+    empty1: "No tasks yet.", empty2: "Add your first task from the form above ☝️",
+    groups: ["⚠️ Overdue", "Today", "Tomorrow", "This week", "Later", "No date"],
+    today: "Today", tomorrow: "Tomorrow", soon: "⏰ Due soon",
+    chipDaily: "🔁 Daily", chipWeekly: "🔁 Weekly",
+    calAlarm: "📅 Calendar alarm", gcal: "🔗 Google Cal", del: "🗑 Delete",
+    delConfirm: "Delete \"%s\"?",
+    doneToggle: "✔️ Done tasks",
+    iTitle: "💡 New idea or note...", iText: "More details (optional)", ideaBtn: "Save it",
+    iEmpty1: "No ideas yet.", iEmpty2: "Anything on your mind, write it here.",
+    foot1: "Everything is saved on your phone only. No sign-up, no accounts.",
+    foot2: "💡 You can add it to your home screen from the browser menu; it opens like an app.",
+    noNotif: "This browser does not support notifications. Use the calendar button on each task.",
+    notifDenied: "Permission denied. For a guaranteed alarm use 📅 Calendar alarm on each task.",
+    notifReady: "Notifications on while the page is open",
+    locale: "en-GB", langBtn: "ع"
+  }
+};
+
+/* ================= state ================= */
+const TKEY = "mahami_tasks_v1", IKEY = "mahami_ideas_v1";
+const LKEY = "mahami_lang", THKEY = "mahami_theme";
+let tasks = load(TKEY), ideas = load(IKEY);
+let lang = localStorage.getItem(LKEY) || "ar";
+let theme = localStorage.getItem(THKEY) || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+let notifyOn = false, shownDone = false;
+const notified = new Set();
+const t = k => STR[lang][k];
+
+function load(k){ try { return JSON.parse(localStorage.getItem(k)) || []; } catch(e){ return []; } }
+function save(){ localStorage.setItem(TKEY, JSON.stringify(tasks)); localStorage.setItem(IKEY, JSON.stringify(ideas)); schedulePushSync(); }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const pad = n => String(n).padStart(2,"0");
+const todayStr = () => { const d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
+const nowHM = () => { const d=new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); };
+function addDays(ds, n){ const d=new Date(ds+"T00:00:00"); d.setDate(d.getDate()+n); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function niceDate(ds){
+  const t0 = todayStr();
+  if (ds === t0) return t("today");
+  if (ds === addDays(t0,1)) return t("tomorrow");
+  const d = new Date(ds+"T00:00:00");
+  return d.toLocaleDateString(STR[lang].locale, { weekday: "short", day: "numeric", month: "short" });
+}
+/* migrate old Arabic category values to stable keys */
+function normCat(c){ return ({ "شغل": "work", "بيت": "home", "تاني": "other", work: "work", home: "home", other: "other" })[c] || "other"; }
+
+/* ================= theme & language ================= */
+function applyTheme(){
+  document.documentElement.dataset.theme = theme;
+  document.getElementById("themeBtn").textContent = theme === "dark" ? "☀️" : "🌙";
+  localStorage.setItem(THKEY, theme);
+}
+function toggleTheme(){ theme = theme === "dark" ? "light" : "dark"; applyTheme(); }
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.title = t("docTitle");
+  document.getElementById("langBtn").textContent = t("langBtn");
+  document.querySelectorAll("[data-k]").forEach(el => { el.textContent = t(el.dataset.k); });
+  document.querySelectorAll("[data-k-ph]").forEach(el => { el.placeholder = t(el.dataset.kPh); });
+  document.getElementById("notifyBtn").textContent = notifyOn ? t("notifyOn") : t("notifyBtn");
+  localStorage.setItem(LKEY, lang);
+  render(); renderIdeas();
+}
+function toggleLang(){ lang = lang === "ar" ? "en" : "ar"; applyLang(); }
+
+/* ================= tabs ================= */
+function switchTab(w){
+  document.getElementById("tabTasks").classList.toggle("on", w==="tasks");
+  document.getElementById("tabIdeas").classList.toggle("on", w==="ideas");
+  document.getElementById("pageTasks").classList.toggle("hidden", w!=="tasks");
+  document.getElementById("pageIdeas").classList.toggle("hidden", w!=="ideas");
+  if (w==="ideas") renderIdeas();
+}
+
+/* ================= tasks ================= */
+function addTask(e){
+  e.preventDefault();
+  const name = document.getElementById("fName").value.trim();
+  if (!name) return false;
+  tasks.push({
+    id: uid(), name,
+    notes: document.getElementById("fNotes").value.trim(),
+    date: document.getElementById("fDate").value || "",
+    time: document.getElementById("fTime").value || "",
+    cat: document.getElementById("fCat").value,
+    repeat: document.getElementById("fRepeat").value,
+    imp: document.getElementById("fImp").checked,
+    done: false, createdAt: Date.now()
+  });
+  save();
+  e.target.reset();
+  document.getElementById("fName").focus();
+  render();
+  return false;
+}
+
+function isLate(x){
+  if (!x.date || x.done) return false;
+  if (x.date < todayStr()) return true;
+  if (x.date === todayStr() && x.time && x.time < nowHM()) return true;
+  return false;
+}
+function isSoon(x){
+  if (!x.date || !x.time || x.done || isLate(x)) return false;
+  if (x.date !== todayStr()) return false;
+  const [h,m] = x.time.split(":").map(Number);
+  const now = new Date(); const due = new Date(); due.setHours(h,m,0,0);
+  const diff = (due - now)/60000;
+  return diff > 0 && diff <= 180;
+}
+function groupOf(x){
+  if (!x.date) return 5;
+  const t0 = todayStr();
+  if (isLate(x)) return 0;
+  if (x.date === t0) return 1;
+  if (x.date === addDays(t0,1)) return 2;
+  if (x.date <= addDays(t0,7)) return 3;
+  return 4;
+}
+function sortTasks(a,b){
+  if (a.imp !== b.imp) return a.imp ? -1 : 1;
+  const ka = (a.date||"9999")+(a.time||"99"), kb = (b.date||"9999")+(b.time||"99");
+  return ka < kb ? -1 : ka > kb ? 1 : a.createdAt - b.createdAt;
+}
+
+function calLink(x){
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  const tm = x.time || "09:00";
+  const start = x.date.replace(/-/g,"") + "T" + tm.replace(":","") + "00";
+  const d = new Date(x.date+"T"+tm+":00"); d.setMinutes(d.getMinutes()+30);
+  const end = d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"T"+pad(d.getHours())+pad(d.getMinutes())+"00";
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE"
+    + "&text=" + encodeURIComponent(x.name)
+    + "&dates=" + start + "/" + end
+    + (tz ? "&ctz="+encodeURIComponent(tz) : "")
+    + (x.notes ? "&details="+encodeURIComponent(x.notes) : "");
+}
+function icsFile(x){
+  const tm = x.time || "09:00";
+  const dt = x.date.replace(/-/g,"") + "T" + tm.replace(":","") + "00";
+  const d = new Date(x.date+"T"+tm+":00"); d.setMinutes(d.getMinutes()+30);
+  const de = d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"T"+pad(d.getHours())+pad(d.getMinutes())+"00";
+  const esc = s => s.replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n");
+  return [
+    "BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//mahami//ar//EN","BEGIN:VEVENT",
+    "UID:" + x.id + "@mahami",
+    "DTSTAMP:" + dt,
+    "DTSTART:" + dt,
+    "DTEND:" + de,
+    "SUMMARY:" + esc(x.name),
+    x.notes ? "DESCRIPTION:" + esc(x.notes) : "",
+    "BEGIN:VALARM","TRIGGER:-PT10M","ACTION:DISPLAY","DESCRIPTION:" + esc(x.name),"END:VALARM",
+    "END:VEVENT","END:VCALENDAR"
+  ].filter(Boolean).join("\r\n");
+}
+function downloadIcs(x){
+  const blob = new Blob([icsFile(x)], {type: "text/calendar;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "tazker-" + x.id + ".ics";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+
+function taskEl(x){
+  const div = document.createElement("div");
+  div.className = "task" + (x.imp ? " imp" : "") + (x.done ? " done" : "");
+  const cb = document.createElement("input");
+  cb.type = "checkbox"; cb.checked = x.done;
+  cb.onchange = () => toggleTask(x.id);
+  const body = document.createElement("div"); body.className = "body";
+  const nm = document.createElement("div"); nm.className = "name"; nm.textContent = (x.imp ? "⭐ " : "") + x.name;
+  body.appendChild(nm);
+  const meta = document.createElement("div"); meta.className = "meta";
+  const catChip = document.createElement("span"); catChip.className = "chip";
+  catChip.textContent = t({work:"catWork", home:"catHome", other:"catOther"}[normCat(x.cat)]);
+  meta.appendChild(catChip);
+  if (x.date){
+    const c = document.createElement("span");
+    c.className = "chip" + (isLate(x) ? " late" : isSoon(x) ? " soon" : "");
+    c.textContent = "🗓 " + niceDate(x.date) + (x.time ? " · " + x.time : "");
+    meta.appendChild(c);
+    if (isSoon(x)){ const s=document.createElement("span"); s.className="chip soon"; s.textContent=t("soon"); meta.appendChild(s); }
+  }
+  if (x.repeat && x.repeat !== "none"){
+    const r = document.createElement("span"); r.className = "chip";
+    r.textContent = x.repeat === "daily" ? t("chipDaily") : t("chipWeekly");
+    meta.appendChild(r);
+  }
+  body.appendChild(meta);
+  if (x.notes){ const n = document.createElement("div"); n.className = "notes"; n.textContent = x.notes; body.appendChild(n); }
+  const acts = document.createElement("div"); acts.className = "acts";
+  if (x.date){
+    const cal = document.createElement("button");
+    cal.textContent = t("calAlarm");
+    cal.onclick = () => downloadIcs(x);
+    acts.appendChild(cal);
+    const g = document.createElement("a");
+    g.className = "dl"; g.href = calLink(x); g.target = "_blank"; g.rel = "noopener";
+    g.textContent = t("gcal");
+    acts.appendChild(g);
+  }
+  const del = document.createElement("button");
+  del.className = "del"; del.textContent = t("del");
+  del.onclick = () => { if (confirm(t("delConfirm").replace("%s", x.name))) { tasks = tasks.filter(y=>y.id!==x.id); save(); render(); } };
+  acts.appendChild(del);
+  body.appendChild(acts);
+  div.appendChild(cb); div.appendChild(body);
+  return div;
+}
+
+function toggleTask(id){
+  const x = tasks.find(y=>y.id===id); if (!x) return;
+  x.done = !x.done;
+  if (x.done && x.repeat && x.repeat !== "none" && x.date){
+    let nd = x.date;
+    const step = x.repeat === "daily" ? 1 : 7;
+    do { nd = addDays(nd, step); } while (nd < todayStr());
+    tasks.push({ id: uid(), name: x.name, notes: x.notes, date: nd, time: x.time, cat: x.cat, repeat: x.repeat, imp: x.imp, done: false, createdAt: Date.now() });
+  }
+  save(); render();
+}
+function toggleDone(){
+  shownDone = !shownDone;
+  document.getElementById("doneList").classList.toggle("hidden", !shownDone);
+  render();
+}
+
+function render(){
+  const q = (document.getElementById("fSearch").value || "").trim();
+  const open = tasks.filter(x=>!x.done && (!q || x.name.includes(q) || (x.notes||"").includes(q)));
+  const done = tasks.filter(x=>x.done && (!q || x.name.includes(q) || (x.notes||"").includes(q)));
+  document.getElementById("stToday").textContent = tasks.filter(x=>!x.done && x.date===todayStr()).length;
+  document.getElementById("stWeek").textContent = tasks.filter(x=>!x.done && x.date && x.date>=todayStr() && x.date<=addDays(todayStr(),7)).length;
+  document.getElementById("stLate").textContent = tasks.filter(isLate).length;
+
+  const host = document.getElementById("groups");
+  host.innerHTML = "";
+  STR[lang].groups.forEach((gname, gi) => {
+    const list = open.filter(x=>groupOf(x)===gi).sort(sortTasks);
+    if (!list.length) return;
+    const sec = document.createElement("div");
+    sec.className = "group" + (gi===0 ? " late" : "");
+    const h = document.createElement("h2");
+    const sp1 = document.createElement("span"); sp1.textContent = gname;
+    const sp2 = document.createElement("span"); sp2.className = "n"; sp2.textContent = list.length;
+    h.appendChild(sp1); h.appendChild(sp2);
+    sec.appendChild(h);
+    list.forEach(x => sec.appendChild(taskEl(x)));
+    host.appendChild(sec);
+  });
+  document.getElementById("emptyState").classList.toggle("hidden", open.length > 0 || done.length > 0);
+
+  const dtg = document.getElementById("doneToggle");
+  dtg.classList.toggle("hidden", done.length === 0);
+  dtg.textContent = t("doneToggle") + " (" + done.length + ") " + (shownDone ? "▴" : "▾");
+  const dl = document.getElementById("doneList");
+  dl.innerHTML = "";
+  if (shownDone) done.sort((a,b)=>b.createdAt-a.createdAt).forEach(x => dl.appendChild(taskEl(x)));
+}
+
+/* ================= ideas ================= */
+function addIdea(e){
+  e.preventDefault();
+  const title = document.getElementById("iTitle").value.trim();
+  if (!title) return false;
+  ideas.unshift({ id: uid(), title, text: document.getElementById("iText").value.trim(), createdAt: Date.now() });
+  save(); e.target.reset();
+  renderIdeas();
+  return false;
+}
+function renderIdeas(){
+  const host = document.getElementById("ideasList");
+  host.innerHTML = "";
+  ideas.forEach(i => {
+    const d = document.createElement("div"); d.className = "idea";
+    const ti = document.createElement("div"); ti.className = "t"; ti.textContent = i.title; d.appendChild(ti);
+    if (i.text){ const x = document.createElement("div"); x.className = "x"; x.textContent = i.text; d.appendChild(x); }
+    const w = document.createElement("div"); w.className = "when";
+    w.textContent = new Date(i.createdAt).toLocaleDateString(STR[lang].locale, { day: "numeric", month: "long" });
+    d.appendChild(w);
+    const del = document.createElement("button"); del.className = "del"; del.textContent = t("del");
+    del.onclick = () => { ideas = ideas.filter(y=>y.id!==i.id); save(); renderIdeas(); };
+    d.appendChild(del);
+    host.appendChild(d);
+  });
+  document.getElementById("ideasEmpty").classList.toggle("hidden", ideas.length > 0);
+}
+
+/* ================= notifications while open ================= */
+let audioCtx = null;
+function bell(){
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const seq = [[880, 0], [1174.7, 0.18]];
+    seq.forEach(([f, dt]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      const st = audioCtx.currentTime + dt;
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.exponentialRampToValueAtTime(0.35, st + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 0.5);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(st); o.stop(st + 0.55);
+    });
+  } catch(e){}
+}
+function toggleNotify(){
+  if (!("Notification" in window)) { alert(t("noNotif")); return; }
+  if (!notifyOn){
+    Notification.requestPermission().then(p => {
+      if (p === "granted"){
+        notifyOn = true;
+        document.getElementById("notifyBtn").textContent = t("notifyOn");
+        bell();
+        new Notification(t("appTitle"), { body: t("notifReady") });
+        schedulePushSync();
+      } else {
+        alert(t("notifDenied"));
+      }
+    });
+  } else {
+    notifyOn = false;
+    document.getElementById("notifyBtn").textContent = t("notifyBtn");
+  }
+}
+setInterval(() => {
+  if (!notifyOn) return;
+  const now = new Date();
+  tasks.forEach(x => {
+    if (x.done || !x.date || !x.time || notified.has(x.id)) return;
+    const [h,m] = x.time.split(":").map(Number);
+    const due = new Date(x.date+"T00:00:00"); due.setHours(h,m,0,0);
+    const diff = (due - now)/60000;
+    if (diff <= 5 && diff > -30){
+      notified.add(x.id);
+      bell();
+      new Notification("⏰ " + x.name, { body: niceDate(x.date) + " " + x.time });
+    }
+  });
+}, 30000);
+
+
+/* ================= background push (server reminders) ================= */
+const PUSH_URL = "https://onmkxuulunsurfljuzgb.supabase.co/functions/v1/mahami-push";
+const PUSH_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9ubWt4dXVsdW5zdXJmbGp1emdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNTAyMzUsImV4cCI6MjExMTYyNjIzNX0.xWoEAIWDryx3COLBpFioiYgavp9U9JsWtrrCMDHPiAI";
+const VAPID_PUB = "BEi6mIDGfKRyRz0QoE9xp_RyzF7qJM9MkLtAwkTj1dAx_mkpLEIPs75ZL8DEROrpxbNcG5zsSmjSTPRfAqxWJEU";
+function b64ToU8(b64){
+  b64 = b64.replace(/-/g,"+").replace(/_/g,"/");
+  while (b64.length % 4) b64 += "=";
+  const bin = atob(b64); const out = new Uint8Array(bin.length);
+  for (let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i);
+  return out;
+}
+let pushTimer = null;
+function schedulePushSync(){
+  if (!("PushManager" in window) || !("serviceWorker" in navigator)) return;
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(syncPush, 2500);
+}
+async function syncPush(){
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUB) });
+    const reminders = tasks.filter(x => !x.done && x.date).map(x => {
+      const due = new Date(x.date + "T" + (x.time || "09:00") + ":00");
+      return { id: x.id, title: x.name, when: due.getTime() };
+    }).filter(r => r.when > Date.now() - 60000);
+    await fetch(PUSH_URL + "/sync", {
+      method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + PUSH_KEY },
+      body: JSON.stringify({ subscription: sub.toJSON(), reminders })
+    });
+  } catch(e) {}
+}
+if ("serviceWorker" in navigator){
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data && e.data.type === "push"){
+      localStorage.setItem("mahami-lastpush", JSON.stringify({ title: e.data.title, at: Date.now() }));
+      bell();
+      const toast = document.createElement("div");
+      toast.style.cssText = "position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--accent,#4a7);color:#fff;padding:10px 18px;border-radius:12px;z-index:999;box-shadow:0 4px 16px rgba(0,0,0,.3);font-weight:600";
+      toast.textContent = e.data.title;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 5000);
+    }
+  });
+}
+
+/* ================= init ================= */
+(function init(){
+  tasks.forEach(x => { x.cat = normCat(x.cat); });
+  save();
+  applyTheme();
+  applyLang();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>

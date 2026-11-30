@@ -106,6 +106,12 @@
     background: var(--accent); color: var(--onaccent); width: 100%;
   }
   .btn:active { opacity: .85; }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--chip); }
+  .sounds-bar { flex-direction: column; align-items: stretch; gap: 6px; }
+  .sound-rows { display: flex; flex-direction: column; gap: 6px; }
+  .sound-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sound-row select { max-width: 130px; }
+  .sounds-note { font-size: 11px; opacity: .65; }
 
   .search-box { margin-top: 14px; position: relative; }
   .search-box input { padding-inline-start: 38px; background: var(--card); box-shadow: var(--shadow); border: none; }
@@ -232,13 +238,20 @@
       </div>
       <div class="row">
         <label class="imp-toggle"><input type="checkbox" id="fImp"> <span data-k="impLbl"></span></label>
-        <button class="btn" style="flex:2" type="submit" data-k="addBtn"></button>
+        <button class="btn" style="flex:2" type="submit" id="fSubmit" data-k="addBtn"></button>
+        <button class="btn ghost hidden" id="fCancel" type="button" onclick="cancelEdit()" data-k="cancelBtn"></button>
       </div>
     </form>
 
     <div class="notify-bar" id="notifyBar">
       <span data-k="notifyTxt"></span>
       <button onclick="toggleNotify()" id="notifyBtn" data-k="notifyBtn"></button>
+    </div>
+
+    <div class="notify-bar sounds-bar" id="soundsBar">
+      <span data-k="soundsTitle"></span>
+      <div class="sound-rows" id="soundRows"></div>
+      <span class="sounds-note" data-k="soundsNote"></span>
     </div>
 
     <div class="search-box">
@@ -289,14 +302,17 @@ const STR = {
     catWork: "💼 شغل", catHome: "🏠 بيت", catOther: "📌 تاني",
     repNone: "مش بتتكرر", repDaily: "🔁 كل يوم", repWeekly: "🔁 كل أسبوع",
     impLbl: "⭐ مهمة", addBtn: "ضيف المهمة",
-    notifyTxt: "🔔 عايز تنبيه وهو شغال؟ فعلّها وهو هينبهك طالما الصفحة مفتوحة. للتنبيه والصفحة مقفولة: زرار «📅 كالندر بمنبه» على كل مهمة.",
+    notifyTxt: "🔔 فعلّ التنبيهات وهو هينبهك حتى والصفحة مقفولة. على آيفون: ضيف التطبيق لشاشة الموبايل الأول من سفاري.",
     notifyBtn: "تفعيل", notifyOn: "شغالة ✅",
     searchPh: "دوّر في مهامك...",
     empty1: "مفيش مهام لسه.", empty2: "ضيف أول مهمة من الفورم فوق ☝️",
     groups: ["⚠️ فات معادها", "النهاردة", "بكرة", "الأسبوع ده", "بعدين", "من غير معاد"],
     today: "النهاردة", tomorrow: "بكرة", soon: "⏰ قرب ييجي معادها",
     chipDaily: "🔁 كل يوم", chipWeekly: "🔁 كل أسبوع",
-    calAlarm: "📅 كالندر بمنبه", gcal: "🔗 جوجل كالندر", del: "🗑 امسح",
+    calAlarm: "📅 كالندر بمنبه", gcal: "🔗 جوجل كالندر", del: "🗑 امسح", editBtn: "✏️ عدّل",
+    saveBtn: "💾 حفظ التعديل", cancelBtn: "إلغاء",
+    soundsTitle: "🔊 صوت التنبيه لكل تصنيف", soundsNote: "إشعارات القفل بتستخدم صوت الموبايل العادي، والإيموجي بيفرّق التصنيف.",
+    sndChime: "🎵 ناعمة", sndBell: "🔔 جرس", sndAlarm: "🚨 منبه", sndDing: "⚡ دينج",
     delConfirm: "تمسح «%s»؟",
     doneToggle: "✔️ المهام اللي خلصت",
     iTitle: "💡 فكرة أو ملاحظة جديدة...", iText: "تفاصيل أكتر (اختياري)", ideaBtn: "احفظها",
@@ -305,7 +321,7 @@ const STR = {
     foot2: "💡 تقدر تضيفه لشاشة موبايلك من قائمة المتصفح، هيفتح زي أي أبلكيشن.",
     noNotif: "المتصفح ده مش بيدعم تنبيهات. استخدم زرار الكالندر على كل مهمة.",
     notifDenied: "المتصفح رفض الإذن. للتنبيه المضمون استخدم زرار 📅 كالندر بمنبه على كل مهمة.",
-    notifReady: "التنبيهات شغالة طالما الصفحة مفتوحة",
+    notifReady: "التنبيهات شغالة حتى والصفحة مقفولة ✅",
     locale: "ar-EG", langBtn: "EN"
   },
   en: {
@@ -317,14 +333,17 @@ const STR = {
     catWork: "💼 Work", catHome: "🏠 Home", catOther: "📌 Other",
     repNone: "No repeat", repDaily: "🔁 Daily", repWeekly: "🔁 Weekly",
     impLbl: "⭐ Important", addBtn: "Add task",
-    notifyTxt: "🔔 Want alerts while it's open? Turn them on and it will remind you as long as the page is open. For alerts when it's closed: the «📅 Calendar alarm» button on each task.",
+    notifyTxt: "🔔 Turn on alerts and it'll remind you even when the page is closed. On iPhone: add the app to your Home Screen from Safari first.",
     notifyBtn: "Turn on", notifyOn: "On ✅",
     searchPh: "Search your tasks...",
     empty1: "No tasks yet.", empty2: "Add your first task from the form above ☝️",
     groups: ["⚠️ Overdue", "Today", "Tomorrow", "This week", "Later", "No date"],
     today: "Today", tomorrow: "Tomorrow", soon: "⏰ Due soon",
     chipDaily: "🔁 Daily", chipWeekly: "🔁 Weekly",
-    calAlarm: "📅 Calendar alarm", gcal: "🔗 Google Cal", del: "🗑 Delete",
+    calAlarm: "📅 Calendar alarm", gcal: "🔗 Google Cal", del: "🗑 Delete", editBtn: "✏️ Edit",
+    saveBtn: "💾 Save edit", cancelBtn: "Cancel",
+    soundsTitle: "🔊 Alert sound per category", soundsNote: "Closed-app push alerts use your phone's default sound; the emoji marks the category.",
+    sndChime: "🎵 Soft", sndBell: "🔔 Bell", sndAlarm: "🚨 Alarm", sndDing: "⚡ Ding",
     delConfirm: "Delete \"%s\"?",
     doneToggle: "✔️ Done tasks",
     iTitle: "💡 New idea or note...", iText: "More details (optional)", ideaBtn: "Save it",
@@ -333,7 +352,7 @@ const STR = {
     foot2: "💡 You can add it to your home screen from the browser menu; it opens like an app.",
     noNotif: "This browser does not support notifications. Use the calendar button on each task.",
     notifDenied: "Permission denied. For a guaranteed alarm use 📅 Calendar alarm on each task.",
-    notifReady: "Notifications on while the page is open",
+    notifReady: "Alerts on, even when the page is closed ✅",
     locale: "en-GB", langBtn: "ع"
   }
 };
@@ -364,6 +383,36 @@ function niceDate(ds){
 }
 /* migrate old Arabic category values to stable keys */
 function normCat(c){ return ({ "شغل": "work", "بيت": "home", "تاني": "other", work: "work", home: "home", other: "other" })[c] || "other"; }
+const CAT_EMOJI = { work: "💼", home: "🏠", other: "📌" };
+const SKEY = "mahami_sounds_v1";
+const SOUNDS = {
+  chime: { k: "sndChime", seq: [[880,0,"sine"],[1174.7,0.18,"sine"]] },
+  bell:  { k: "sndBell",  seq: [[1568,0,"sine"],[1318.5,0.15,"sine"],[1046.5,0.3,"sine"]] },
+  alarm: { k: "sndAlarm", seq: [[988,0,"square"],[988,0.16,"square"],[988,0.32,"square"],[1318,0.5,"square"]] },
+  ding:  { k: "sndDing",  seq: [[2093,0,"triangle"]] }
+};
+let soundMap = { work: "bell", home: "chime", other: "ding" };
+try { Object.assign(soundMap, JSON.parse(localStorage.getItem(SKEY) || "{}")); } catch(e){}
+function renderSounds(){
+  const host = document.getElementById("soundRows");
+  if (!host) return;
+  host.innerHTML = "";
+  ["work","home","other"].forEach(c => {
+    const row = document.createElement("div"); row.className = "sound-row";
+    const lab = document.createElement("span");
+    lab.textContent = t({work:"catWork",home:"catHome",other:"catOther"}[c]);
+    const sel = document.createElement("select");
+    Object.keys(SOUNDS).forEach(sk => {
+      const o = document.createElement("option");
+      o.value = sk; o.textContent = t(SOUNDS[sk].k);
+      if ((soundMap[c] || "ding") === sk) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.onchange = () => { soundMap[c] = sel.value; localStorage.setItem(SKEY, JSON.stringify(soundMap)); bell(c); };
+    row.appendChild(lab); row.appendChild(sel);
+    host.appendChild(row);
+  });
+}
 
 /* ================= theme & language ================= */
 function applyTheme(){
@@ -380,6 +429,8 @@ function applyLang(){
   document.querySelectorAll("[data-k]").forEach(el => { el.textContent = t(el.dataset.k); });
   document.querySelectorAll("[data-k-ph]").forEach(el => { el.placeholder = t(el.dataset.kPh); });
   document.getElementById("notifyBtn").textContent = notifyOn ? t("notifyOn") : t("notifyBtn");
+  if (editingId) document.getElementById("fSubmit").textContent = t("saveBtn");
+  renderSounds();
   localStorage.setItem(LKEY, lang);
   render(); renderIdeas();
 }
@@ -395,10 +446,49 @@ function switchTab(w){
 }
 
 /* ================= tasks ================= */
+let editingId = null;
+function editTask(id){
+  const x = tasks.find(y=>y.id===id); if (!x) return;
+  editingId = id;
+  document.getElementById("fName").value = x.name;
+  document.getElementById("fNotes").value = x.notes || "";
+  document.getElementById("fDate").value = x.date || "";
+  document.getElementById("fTime").value = x.time || "";
+  document.getElementById("fCat").value = normCat(x.cat);
+  document.getElementById("fRepeat").value = x.repeat || "none";
+  document.getElementById("fImp").checked = !!x.imp;
+  document.getElementById("fSubmit").textContent = t("saveBtn");
+  document.getElementById("fCancel").classList.remove("hidden");
+  document.getElementById("fName").focus();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function cancelEdit(){
+  editingId = null;
+  document.getElementById("addForm").reset();
+  document.getElementById("fSubmit").textContent = t("addBtn");
+  document.getElementById("fCancel").classList.add("hidden");
+}
 function addTask(e){
   e.preventDefault();
   const name = document.getElementById("fName").value.trim();
   if (!name) return false;
+  if (editingId){
+    const x = tasks.find(y=>y.id===editingId);
+    if (x){
+      x.name = name;
+      x.notes = document.getElementById("fNotes").value.trim();
+      x.date = document.getElementById("fDate").value || "";
+      x.time = document.getElementById("fTime").value || "";
+      x.cat = document.getElementById("fCat").value;
+      x.repeat = document.getElementById("fRepeat").value;
+      x.imp = document.getElementById("fImp").checked;
+    }
+    editingId = null;
+    document.getElementById("fSubmit").textContent = t("addBtn");
+    document.getElementById("fCancel").classList.add("hidden");
+    save(); e.target.reset(); render();
+    return false;
+  }
   tasks.push({
     id: uid(), name,
     notes: document.getElementById("fNotes").value.trim(),
@@ -522,6 +612,10 @@ function taskEl(x){
     g.textContent = t("gcal");
     acts.appendChild(g);
   }
+  const ed = document.createElement("button");
+  ed.textContent = t("editBtn");
+  ed.onclick = () => editTask(x.id);
+  acts.appendChild(ed);
   const del = document.createElement("button");
   del.className = "del"; del.textContent = t("del");
   del.onclick = () => { if (confirm(t("delConfirm").replace("%s", x.name))) { tasks = tasks.filter(y=>y.id!==x.id); save(); render(); } };
@@ -611,14 +705,15 @@ function renderIdeas(){
 
 /* ================= notifications while open ================= */
 let audioCtx = null;
-function bell(){
+function bell(cat){
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === "suspended") audioCtx.resume();
-    const seq = [[880, 0], [1174.7, 0.18]];
-    seq.forEach(([f, dt]) => {
+    const snd = SOUNDS[soundMap[cat || "other"] || "ding"] || SOUNDS.ding;
+    const seq = snd.seq;
+    seq.forEach(([f, dt, wave]) => {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = "sine"; o.frequency.value = f;
+      o.type = wave || "sine"; o.frequency.value = f;
       const st = audioCtx.currentTime + dt;
       g.gain.setValueAtTime(0.0001, st);
       g.gain.exponentialRampToValueAtTime(0.35, st + 0.02);
@@ -657,8 +752,8 @@ setInterval(() => {
     const diff = (due - now)/60000;
     if (diff <= 5 && diff > -30){
       notified.add(x.id);
-      bell();
-      new Notification("⏰ " + x.name, { body: niceDate(x.date) + " " + x.time });
+      bell(normCat(x.cat));
+      new Notification("⏰ " + CAT_EMOJI[normCat(x.cat)] + " " + x.name, { body: niceDate(x.date) + " " + x.time });
     }
   });
 }, 30000);
@@ -688,7 +783,7 @@ async function syncPush(){
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUB) });
     const reminders = tasks.filter(x => !x.done && x.date).map(x => {
       const due = new Date(x.date + "T" + (x.time || "09:00") + ":00");
-      return { id: x.id, title: x.name, when: due.getTime() };
+      return { id: x.id, title: CAT_EMOJI[normCat(x.cat)] + " " + x.name, when: due.getTime() };
     }).filter(r => r.when > Date.now() - 60000);
     await fetch(PUSH_URL + "/sync", {
       method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + PUSH_KEY },
@@ -716,7 +811,22 @@ if ("serviceWorker" in navigator){
   save();
   applyTheme();
   applyLang();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+  if ("serviceWorker" in navigator){
+    navigator.serviceWorker.register("sw.js").then(reg => {
+      reg.update().catch(()=>{});
+      setInterval(() => reg.update().catch(()=>{}), 30 * 60 * 1000);
+    }).catch(()=>{});
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (refreshing) return;
+      refreshing = true;
+      location.reload();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && navigator.serviceWorker.controller)
+        navigator.serviceWorker.getRegistration().then(r => r && r.update().catch(()=>{}));
+    });
+  }
 })();
 </script>
 </body>

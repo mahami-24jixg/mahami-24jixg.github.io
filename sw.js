@@ -1,4 +1,4 @@
-const CACHE = "mahami-v7";
+const CACHE = "mahami-v8";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-180.png"];
 
 self.addEventListener("install", (e) => {
@@ -60,6 +60,9 @@ self.addEventListener("push", (e) => {
         tag: data.tag || ("mahami-" + Date.now()),
         icon: "icon-192.png",
         badge: "icon-192.png",
+        requireInteraction: true,
+        renotify: true,
+        vibrate: [500,200,500,200,500,200,500,200,500,200,500,200,500],
         data: { url: "./" }
       });
     })

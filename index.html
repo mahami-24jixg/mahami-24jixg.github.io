@@ -742,21 +742,27 @@ function toggleNotify(){
     document.getElementById("notifyBtn").textContent = t("notifyBtn");
   }
 }
+const REPEAT_MS = 30000, REPEAT_TIMES = 10;
 setInterval(() => {
   if (!notifyOn) return;
   const now = new Date();
   tasks.forEach(x => {
-    if (x.done || !x.date || !x.time || notified.has(x.id)) return;
+    if (x.done || !x.date || !x.time) return;
     const [h,m] = x.time.split(":").map(Number);
     const due = new Date(x.date+"T00:00:00"); due.setHours(h,m,0,0);
-    const diff = (due - now)/60000;
-    if (diff <= 5 && diff > -30){
-      notified.add(x.id);
-      bell(normCat(x.cat));
-      new Notification("⏰ " + CAT_EMOJI[normCat(x.cat)] + " " + x.name, { body: niceDate(x.date) + " " + x.time });
+    for (let k = 0; k <= REPEAT_TIMES; k++){
+      const key = x.id + "#" + k;
+      if (notified.has(key)) continue;
+      const diff = (due.getTime() + k*REPEAT_MS - now.getTime())/60000;
+      if (diff <= (k === 0 ? 5 : 0) && diff > -30 && (k === REPEAT_TIMES || (due.getTime() + (k+1)*REPEAT_MS - now.getTime()) > 0 || k === 0)){
+        notified.add(key);
+        bell(normCat(x.cat));
+        new Notification((k ? "🔁 " : "⏰ ") + CAT_EMOJI[normCat(x.cat)] + " " + x.name, { body: niceDate(x.date) + " " + x.time, tag: key });
+        break;
+      }
     }
   });
-}, 30000);
+}, 5000);
 
 
 /* ================= background push (server reminders) ================= */
@@ -781,10 +787,14 @@ async function syncPush(){
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUB) });
-    const reminders = tasks.filter(x => !x.done && x.date).map(x => {
-      const due = new Date(x.date + "T" + (x.time || "09:00") + ":00");
-      return { id: x.id, title: CAT_EMOJI[normCat(x.cat)] + " " + x.name, when: due.getTime() };
-    }).filter(r => r.when > Date.now() - 60000);
+    let reminders = [];
+    tasks.filter(x => !x.done && x.date).forEach(x => {
+      const due = new Date(x.date + "T" + (x.time || "09:00") + ":00").getTime();
+      for (let k = 0; k <= REPEAT_TIMES; k++){
+        reminders.push({ id: k ? x.id + "_r" + k : x.id, title: (k ? "🔁 " : "") + CAT_EMOJI[normCat(x.cat)] + " " + x.name, when: due + k*REPEAT_MS });
+      }
+    });
+    reminders = reminders.filter(r => r.when > Date.now() - 60000).sort((a,b) => a.when - b.when).slice(0, 200);
     await fetch(PUSH_URL + "/sync", {
       method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + PUSH_KEY },
       body: JSON.stringify({ subscription: sub.toJSON(), reminders })

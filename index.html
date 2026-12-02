@@ -112,6 +112,14 @@
   .sound-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .sound-row select { max-width: 130px; }
   .sounds-note { font-size: 11px; opacity: .65; }
+  a.btn.xl-dl { text-decoration: none; text-align: center; display: flex; align-items: center; justify-content: center; }
+  #xlPreview { display: flex; flex-direction: column; gap: 6px; }
+  .xl-row { background: var(--field); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 13.5px; }
+  .xl-row .xl-name { font-weight: 600; font-size: 14.5px; word-break: break-word; }
+  .xl-row .xl-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .xl-row.bad { opacity: .75; }
+  .xl-msg { font-size: 13.5px; font-weight: 700; padding: 2px; }
+  .btn:disabled { opacity: .5; }
 
   .search-box { margin-top: 14px; position: relative; }
   .search-box input { padding-inline-start: 38px; background: var(--card); box-shadow: var(--shadow); border: none; }
@@ -254,6 +262,17 @@
       <span class="sounds-note" data-k="soundsNote"></span>
     </div>
 
+    <div class="notify-bar sounds-bar" id="excelBar">
+      <span data-k="xlTitle"></span>
+      <span class="sounds-note" data-k="xlNote"></span>
+      <div class="row">
+        <a class="btn ghost xl-dl" href="mahami-template.xlsx" download="mahami-template.xlsx" data-k="xlDl"></a>
+        <button class="btn" type="button" onclick="document.getElementById('xlFile').click()" data-k="xlPick"></button>
+      </div>
+      <input type="file" id="xlFile" accept=".xlsx,.xls" class="hidden">
+      <div id="xlPreview" class="hidden"></div>
+    </div>
+
     <div class="search-box">
       <span class="mag">🔍</span>
       <input type="text" id="fSearch" data-k-ph="searchPh" oninput="render()">
@@ -289,6 +308,7 @@
   </footer>
 </div>
 
+<script src="xlsx.full.min.js"></script>
 <script>
 "use strict";
 /* ================= i18n ================= */
@@ -312,6 +332,15 @@ const STR = {
     calAlarm: "📅 كالندر بمنبه", gcal: "🔗 جوجل كالندر", del: "🗑 امسح", editBtn: "✏️ عدّل",
     saveBtn: "💾 حفظ التعديل", cancelBtn: "إلغاء",
     soundsTitle: "🔊 صوت التنبيه لكل تصنيف", soundsNote: "إشعارات القفل بتستخدم صوت الموبايل العادي، والإيموجي بيفرّق التصنيف.",
+    xlTitle: "📥 ضيف مهام من ملف إكسل",
+    xlNote: "حمّل النموذج واملاه على موبايلك أو كمبيوترك، وبعدين استورده هنا. الاستيراد بيتم على جهازك بس، مفيش حاجة بتتبعت لأي حتة.",
+    xlDl: "⬇️ حمّل نموذج إكسل", xlPick: "📤 استورد الملف",
+    xlOk: "جاهزة", xlDup: "موجودة قبل كده",
+    xlBadDate: "التاريخ مش مفهوم", xlBadTime: "الساعة مش مفهومة", xlNoName: "سطر من غير اسم مهمة",
+    xlNoDate: "من غير معاد",
+    xlErrFile: "مقدرتش أقرا الملف. حمّل النموذج واملاه زي ما هو.",
+    xlErrEmpty: "مفيش مهام في الملف.",
+    xlAdd: "✅ أضف %d مهمة", xlDone: "اتضافت %d مهمة ✅", xlSkipped: "(%d اتخطّيت)",
     sndChime: "🎵 ناعمة", sndBell: "🔔 جرس", sndAlarm: "🚨 منبه", sndDing: "⚡ دينج",
     delConfirm: "تمسح «%s»؟",
     doneToggle: "✔️ المهام اللي خلصت",
@@ -343,6 +372,15 @@ const STR = {
     calAlarm: "📅 Calendar alarm", gcal: "🔗 Google Cal", del: "🗑 Delete", editBtn: "✏️ Edit",
     saveBtn: "💾 Save edit", cancelBtn: "Cancel",
     soundsTitle: "🔊 Alert sound per category", soundsNote: "Closed-app push alerts use your phone's default sound; the emoji marks the category.",
+    xlTitle: "📥 Add tasks from an Excel file",
+    xlNote: "Download the template, fill it on your phone or computer, then import it here. Everything happens on your device only, nothing is sent anywhere.",
+    xlDl: "⬇️ Download template", xlPick: "📤 Import file",
+    xlOk: "Ready", xlDup: "Already added",
+    xlBadDate: "Date not understood", xlBadTime: "Time not understood", xlNoName: "Row with no task name",
+    xlNoDate: "No date",
+    xlErrFile: "Couldn't read this file. Download the template and fill it as is.",
+    xlErrEmpty: "No tasks found in the file.",
+    xlAdd: "✅ Add %d tasks", xlDone: "Added %d tasks ✅", xlSkipped: "(%d skipped)",
     sndChime: "🎵 Soft", sndBell: "🔔 Bell", sndAlarm: "🚨 Alarm", sndDing: "⚡ Ding",
     delConfirm: "Delete \"%s\"?",
     doneToggle: "✔️ Done tasks",
@@ -840,9 +878,164 @@ if ("serviceWorker" in navigator){
   });
 }
 
+/* ================= excel import ================= */
+const XL_COLS = {
+  name: ["المهمة", "المهمه", "task", "name"],
+  date: ["التاريخ", "date"],
+  time: ["الساعة", "الوقت", "time"],
+  cat:  ["التصنيف", "category", "cat"],
+  notes:["ملاحظات", "ملاحظة", "تفاصيل", "notes", "note"]
+};
+function xlColIndex(header){
+  const map = {};
+  header.forEach((h, i) => {
+    const s = String(h || "").trim().toLowerCase();
+    if (!s) return;
+    for (const k in XL_COLS) if (map[k] === undefined && XL_COLS[k].some(a => a.toLowerCase() === s)) map[k] = i;
+  });
+  return map;
+}
+function xlDate(v){
+  if (v == null || v === "") return "";
+  if (v instanceof Date && !isNaN(v)) return v.getFullYear() + "-" + pad(v.getMonth()+1) + "-" + pad(v.getDate());
+  if (typeof v === "number" && isFinite(v)){
+    const dc = XLSX.SSF.parse_date_code(v);
+    if (dc && dc.y) return dc.y + "-" + pad(dc.m) + "-" + pad(dc.d);
+    return null;
+  }
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+  if (m) return (+m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) ? m[1] + "-" + pad(+m[2]) + "-" + pad(+m[3]) : null;
+  m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);
+  if (m) return (+m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) ? m[3] + "-" + pad(+m[2]) + "-" + pad(+m[1]) : null;
+  return null;
+}
+function xlTime(v){
+  if (v == null || v === "") return "";
+  if (v instanceof Date && !isNaN(v)) return pad(v.getHours()) + ":" + pad(v.getMinutes());
+  if (typeof v === "number" && isFinite(v)){
+    const dc = XLSX.SSF.parse_date_code(v);
+    if (dc) return pad(dc.H % 24) + ":" + pad(dc.M);
+    return null;
+  }
+  let s = String(v).trim().toLowerCase().replace(/\s+/g, "");
+  const pm = /(م|pm)$/.test(s), am = /(ص|am)$/.test(s);
+  s = s.replace(/(م|ص|am|pm)$/, "");
+  const m = s.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  let h = +m[1];
+  if (pm && h < 12) h += 12;
+  if (am && h === 12) h = 0;
+  if (h > 23 || +m[2] > 59) return null;
+  return pad(h) + ":" + pad(+m[2]);
+}
+function xlCat(v){
+  const s = String(v || "").trim();
+  if (!s) return "other";
+  const map = { "شغل": "work", "💼 شغل": "work", "بيت": "home", "🏠 بيت": "home", "تاني": "other", "أخرى": "other", "اخري": "other", "work": "work", "home": "home", "other": "other" };
+  return map[s] || map[s.toLowerCase()] || "other";
+}
+let xlParsed = [];
+function xlMsg(s){
+  const host = document.getElementById("xlPreview");
+  host.classList.remove("hidden");
+  host.innerHTML = "";
+  const m = document.createElement("div"); m.className = "xl-msg"; m.textContent = s;
+  host.appendChild(m);
+}
+async function handleExcelFile(inp){
+  const f = inp.files && inp.files[0];
+  inp.value = "";
+  if (!f) return;
+  if (typeof XLSX === "undefined"){ xlMsg(t("xlErrFile")); return; }
+  try {
+    const buf = await f.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array", cellDates: true });
+    const wsn = wb.SheetNames.includes("مهامي") ? "مهامي" : wb.SheetNames[0];
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wsn], { header: 1, raw: true, defval: "" });
+    const isHdr = c => { const s = String(c || "").trim().toLowerCase(); return XL_COLS.name.some(a => a.toLowerCase() === s); };
+    const hi = rows.findIndex(r => r.some(isHdr));
+    if (hi < 0){ xlMsg(t("xlErrFile")); return; }
+    const map = xlColIndex(rows[hi]);
+    xlParsed = [];
+    const seen = new Set();
+    const existing = new Set(tasks.map(x => x.name.trim() + "|" + (x.date || "") + "|" + (x.time || "")));
+    rows.slice(hi + 1).forEach(r => {
+      const name = String(map.name !== undefined ? r[map.name] : "").trim();
+      if (!name){
+        if (r.every(c => String(c).trim() === "")) return;
+        xlParsed.push({ bad: t("xlNoName") });
+        return;
+      }
+      const d = xlDate(map.date !== undefined ? r[map.date] : "");
+      if (d === null){ xlParsed.push({ name, bad: t("xlBadDate") }); return; }
+      const tm = xlTime(map.time !== undefined ? r[map.time] : "");
+      if (tm === null){ xlParsed.push({ name, date: d, bad: t("xlBadTime") }); return; }
+      const key = name + "|" + d + "|" + tm;
+      const dup = existing.has(key) || seen.has(key);
+      seen.add(key);
+      xlParsed.push({ name, date: d, time: tm, cat: xlCat(map.cat !== undefined ? r[map.cat] : ""), notes: map.notes !== undefined ? String(r[map.notes] || "").trim() : "", dup });
+    });
+    if (!xlParsed.length){ xlMsg(t("xlErrEmpty")); return; }
+    renderXlPreview();
+  } catch(err){
+    xlMsg(t("xlErrFile"));
+  }
+}
+function renderXlPreview(){
+  const host = document.getElementById("xlPreview");
+  host.classList.remove("hidden");
+  host.innerHTML = "";
+  const ok = xlParsed.filter(x => !x.bad && !x.dup);
+  xlParsed.forEach(x => {
+    const d = document.createElement("div");
+    d.className = "xl-row" + ((x.bad || x.dup) ? " bad" : "");
+    const n = document.createElement("div"); n.className = "xl-name";
+    n.textContent = x.name || "—";
+    d.appendChild(n);
+    const meta = document.createElement("div"); meta.className = "xl-meta";
+    if (!x.bad){
+      const c = document.createElement("span"); c.className = "chip";
+      c.textContent = "🗓 " + (x.date ? niceDate(x.date) : t("xlNoDate")) + (x.time ? " · " + x.time : "");
+      meta.appendChild(c);
+      const cc = document.createElement("span"); cc.className = "chip";
+      cc.textContent = t({ work: "catWork", home: "catHome", other: "catOther" }[x.cat || "other"]);
+      meta.appendChild(cc);
+    }
+    const st = document.createElement("span");
+    st.className = "chip" + ((x.bad || x.dup) ? " late" : "");
+    st.textContent = x.bad ? "⚠️ " + x.bad : x.dup ? "⏭ " + t("xlDup") : "✅ " + t("xlOk");
+    meta.appendChild(st);
+    d.appendChild(meta);
+    host.appendChild(d);
+  });
+  const row = document.createElement("div"); row.className = "row";
+  const add = document.createElement("button"); add.className = "btn"; add.type = "button";
+  add.textContent = t("xlAdd").replace("%d", ok.length);
+  add.disabled = !ok.length;
+  add.onclick = confirmExcelImport;
+  const cancel = document.createElement("button"); cancel.className = "btn ghost"; cancel.type = "button";
+  cancel.textContent = t("cancelBtn");
+  cancel.onclick = () => { xlParsed = []; document.getElementById("xlPreview").classList.add("hidden"); };
+  row.appendChild(add); row.appendChild(cancel);
+  host.appendChild(row);
+}
+function confirmExcelImport(){
+  const ok = xlParsed.filter(x => !x.bad && !x.dup);
+  ok.forEach(x => tasks.push({
+    id: uid(), name: x.name, notes: x.notes || "", date: x.date || "", time: x.time || "",
+    cat: x.cat || "other", repeat: "none", imp: false, done: false, createdAt: Date.now()
+  }));
+  const skipped = xlParsed.length - ok.length;
+  xlParsed = [];
+  save(); render();
+  xlMsg(t("xlDone").replace("%d", ok.length) + (skipped ? " " + t("xlSkipped").replace("%d", skipped) : ""));
+}
+
 /* ================= init ================= */
 (function init(){
   tasks.forEach(x => { x.cat = normCat(x.cat); });
+  document.getElementById("xlFile").addEventListener("change", () => handleExcelFile(document.getElementById("xlFile")));
   save();
   applyTheme();
   applyLang();

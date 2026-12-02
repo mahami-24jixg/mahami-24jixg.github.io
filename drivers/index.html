@@ -24,9 +24,17 @@ async function load(first){
   const ids=s.msgs.map(m=>m.id);
   if(known&&ids.some(i=>!known.includes(i)))beep();known=ids;
   $("#msgs").innerHTML=s.msgs.length?s.msgs.map(m=>`<div class="item ${m.seen?"":"new"}"><div class="msg">${esc(m.text)}</div><div class="small">${fmt(m.created_at)}</div>${m.seen?'<div class="small ok">✔ استلمت</div>':`<button class="g s" onclick="ack(${m.id})">✔ تم الاستلام</button>`}</div>`).join(""):'<div class="small">مفيش تعليمات لسه.</div>';
-  $("#orders").innerHTML=s.orders.length?s.orders.map(o=>`<div class="item"><b>${esc(o.title)}</b>${o.note?`<div class="small">${esc(o.note)}</div>`:""}<div class="${o.status==="delivered"?"ok":"warn"}">${o.status==="delivered"?"✅ اتسلم "+fmt(o.delivered_at):"⏳ لسه"}</div>${o.status==="delivered"?"":`<button class="g s" style="margin-top:6px" onclick="done(${o.id})">✔ خلصت المهمة</button>`}</div>`).join(""):'<div class="small">مفيش طلبات.</div>';
+  $("#orders").innerHTML=s.orders.length?s.orders.map(o=>{let st,btn="";
+    if(o.status==="delivered")st='<div class="ok">✅ اتسلم '+fmt(o.delivered_at)+'</div>';
+    else if(o.status==="declined")st='<div class="warn">❌ اعتذرت'+(o.decline_reason?" ("+esc(o.decline_reason)+")":"")+'</div>';
+    else if(o.accepted_at){st='<div class="ok">👍 قبلتها</div>';btn=`<button class="g s" style="margin-top:6px" onclick="done(${o.id})">✔ خلصت المهمة</button>`;}
+    else{st='<div class="warn">⏳ مستنية ردك</div>';btn=`<div class="row" style="margin-top:6px"><button class="g s" onclick="acc(${o.id})">👍 قبلت</button><button class="r s" onclick="dec(${o.id},'مش متاح')">مش متاح</button><button class="r s" onclick="dec(${o.id},'عندي مهمة تانية')">عندي مهمة تانية</button></div>`;}
+    return `<div class="item"><b>${esc(o.title)}</b>${o.note?`<div class="small" style="white-space:pre-wrap">${esc(o.note)}</div>`:""}${st}${btn}</div>`;}).join(""):'<div class="small">مفيش طلبات.</div>';
+  if(s.orders.some(o=>o.status==="pending")&&document.visibilityState==="visible")api("d_seen",{dcode:CODE});
 }
 async function done(id){if(!confirm("تأكيد إنك خلصت المهمة؟"))return;const r=await api("d_done",{dcode:CODE,id});if(r.ok){toast("✅ اتسجل: "+r.title);beep();load();}else toast("حصلت مشكلة");}
+async function acc(id){const r=await api("d_accept",{dcode:CODE,id});toast(r.ok?"👍 اتسجل":"حصلت مشكلة");load();}
+async function dec(id,reason){if(!confirm("تأكيد: "+reason+"؟"))return;const r=await api("d_decline",{dcode:CODE,id,reason});toast(r.ok?"اتسجل، اتبلغ المسؤول":"حصلت مشكلة");load();}
 async function ack(id){await api("d_ack",{dcode:CODE,msg_id:id});load();}
 function show(){$("#login").style.display=CODE?"none":"block";$("#app").style.display=CODE?"block":"none";clearInterval(t);if(CODE){known=null;load();t=setInterval(load,8000);}}
 $("#go").onclick=()=>{CODE=$("#code").value.trim().toLowerCase();if(!CODE)return;localStorage.setItem("dcode",CODE);show();};

@@ -585,9 +585,14 @@ async function drvSyncDone(){
   const refs=tasks.filter(x=>x.driver&&!x.done).map(x=>x.id);if(!refs.length)return;
   try{
     const r=await drvCall("a_refs",{pin,refs});let ch=false;
-    for(const it of (r.items||[])){const x=tasks.find(y=>y.id===it.ref);
-      if(x&&!x.done){x.done=true;x.doneBy=it.driver;ch=true;
-        x.notes=(x.notes?x.notes+"\n":"")+"✅ خلصه السواق: "+it.driver+" ("+new Date(it.delivered_at).toLocaleString("ar-EG",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"})+")";}}
+    const ft=t=>new Date(t).toLocaleString("ar-EG",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"});
+    for(const it of (r.items||[])){const x=tasks.find(y=>y.id===it.ref);if(!x||x.done)continue;
+      let st;
+      if(it.status==="delivered"){x.done=true;x.doneBy=it.driver;ch=true;x.drvStat="";
+        x.notes=(x.notes?x.notes+"\n":"")+"✅ خلصه السواق: "+it.driver+" ("+ft(it.delivered_at)+")";continue;}
+      if(it.status==="declined")st="❌ "+it.driver+" اعتذر"+(it.decline_reason?" ("+it.decline_reason+")":"")+" · حوّلها من صفحة الإدارة";
+      else st="🚚 "+it.driver+": "+(it.accepted_at?"👍 قبلها":it.seen_at?"👁 شافها":it.received_at?"✔ وصلت":"⏳ لسه ما وصلتش");
+      if(x.drvStat!==st){x.drvStat=st;ch=true;}}
     if(ch){save();render();}
   }catch(e){}
 }
@@ -739,6 +744,7 @@ function taskEl(x){
   }
   body.appendChild(meta);
   if (x.notes){ const n = document.createElement("div"); n.className = "notes"; n.textContent = x.notes; body.appendChild(n); }
+  if (x.drvStat && !x.done){ const n = document.createElement("div"); n.className = "notes"; n.textContent = x.drvStat; body.appendChild(n); }
   const acts = document.createElement("div"); acts.className = "acts";
   if (x.date){
     const cal = document.createElement("button");

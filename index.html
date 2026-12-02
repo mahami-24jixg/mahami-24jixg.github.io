@@ -119,6 +119,14 @@
   .xl-row .xl-name { font-weight: 600; font-size: 14.5px; word-break: break-word; }
   .xl-row .xl-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
   .xl-row.bad { opacity: .75; }
+  .img-row { display:flex; flex-direction:column; gap:6px; }
+  .img-row .img-line { display:flex; gap:6px; flex-wrap:wrap; }
+  .img-row .img-line > * { flex: 1 1 120px; min-width: 0; }
+  .img-row .img-name { flex: 1 1 100%; }
+  .img-row .img-line select { flex: 2 1 130px; }
+  .img-row .img-line .img-del { flex: 0 0 56px; min-width: 56px; }
+  .img-warn { font-size: 12.5px; background: var(--field); border: 1px dashed var(--border); border-radius: 10px; padding: 8px 10px; }
+  #imgPrev { max-width: 100%; max-height: 160px; border-radius: 10px; align-self: center; }
   .xl-msg { font-size: 13.5px; font-weight: 700; padding: 2px; }
   .btn:disabled { opacity: .5; }
 
@@ -274,6 +282,17 @@
       <div id="xlPreview" class="hidden"></div>
     </div>
 
+    <div class="notify-bar sounds-bar" id="imgBar">
+      <span data-k="imTitle"></span>
+      <span class="sounds-note" data-k="imNote"></span>
+      <div class="img-warn" data-k="imWarn"></div>
+      <div class="row">
+        <button class="btn" type="button" onclick="document.getElementById('imFile').click()" data-k="imPick"></button>
+      </div>
+      <input type="file" id="imFile" accept="image/*" class="hidden">
+      <div id="imPreview" class="hidden"></div>
+    </div>
+
     <div class="search-box">
       <span class="mag">🔍</span>
       <input type="text" id="fSearch" data-k-ph="searchPh" oninput="render()">
@@ -333,6 +352,14 @@ const STR = {
     calAlarm: "📅 كالندر بمنبه", gcal: "🔗 جوجل كالندر", del: "🗑 امسح", editBtn: "✏️ عدّل",
     saveBtn: "💾 حفظ التعديل", cancelBtn: "إلغاء",
     soundsTitle: "🔊 صوت التنبيه لكل تصنيف", soundsNote: "إشعارات القفل بتستخدم صوت الموبايل العادي، والإيموجي بيفرّق التصنيف.",
+    imTitle: "📷 استورد مهام من صورة",
+    imNote: "اختار صورة أو صوّر ورقة فيها مهام، والتطبيق بيقراها على موبايلك. الصورة مش بتتبعت لأي حتة. أول مرة بيحمّل ملفات القراءة (حوالي ١٤ ميجا) وبعد كده بيشتغل من غير نت.",
+    imWarn: "⚠️ القراءة كويسة مع الكلام المطبوع الواضح، لكن مع خط اليد العربي ضعيفة جدًا وغالبًا هتغلط. راجع كل سطر وعدّله قبل ما تضيف.",
+    imPick: "📷 اختار أو صوّر صورة",
+    imLoad: "⏳ بحمّل أدوات القراءة (أول مرة بس)...", imRead: "⏳ بقرا الصورة... %d%%",
+    imErr: "مقدرتش أقرا الصورة. جرّب صورة أوضح.", imNone: "مفيش كلام اتقرا من الصورة. جرّب صورة أوضح أو أقرب.",
+    imHint: "راجع السطور: عدّل الاسم أو المعاد أو امسح اللي غلط.", imDel: "🗑",
+    imName: "المهمة", imDup: "موجودة قبل كده، هتتخطّى",
     xlTitle: "📥 ضيف مهام من ملف إكسل",
     xlNote: "حمّل النموذج واملاه على موبايلك أو كمبيوترك، وبعدين استورده هنا. الاستيراد بيتم على جهازك بس، مفيش حاجة بتتبعت لأي حتة.",
     xlDl: "⬇️ حمّل نموذج إكسل", xlPick: "📤 استورد الملف",
@@ -373,6 +400,14 @@ const STR = {
     calAlarm: "📅 Calendar alarm", gcal: "🔗 Google Cal", del: "🗑 Delete", editBtn: "✏️ Edit",
     saveBtn: "💾 Save edit", cancelBtn: "Cancel",
     soundsTitle: "🔊 Alert sound per category", soundsNote: "Closed-app push alerts use your phone's default sound; the emoji marks the category.",
+    imTitle: "📷 Import tasks from a photo",
+    imNote: "Pick or take a photo of a page with tasks; the app reads it on your phone. The photo is never sent anywhere. The first time it downloads the reading files (about 14 MB), then works offline.",
+    imWarn: "⚠️ Reading is good for clear printed text but very weak for Arabic handwriting and will often be wrong. Check and fix every line before adding.",
+    imPick: "📷 Pick or take a photo",
+    imLoad: "⏳ Loading the reading tools (first time only)...", imRead: "⏳ Reading the photo... %d%%",
+    imErr: "Couldn't read the photo. Try a clearer one.", imNone: "No text found in the photo. Try a clearer or closer one.",
+    imHint: "Check the lines: edit the name or date, or delete wrong ones.", imDel: "🗑",
+    imName: "Task", imDup: "Already added, will be skipped",
     xlTitle: "📥 Add tasks from an Excel file",
     xlNote: "Download the template, fill it on your phone or computer, then import it here. Everything happens on your device only, nothing is sent anywhere.",
     xlDl: "⬇️ Download template", xlPick: "📤 Import file",
@@ -1033,9 +1068,155 @@ function confirmExcelImport(){
   xlMsg(t("xlDone").replace("%d", ok.length) + (skipped ? " " + t("xlSkipped").replace("%d", skipped) : ""));
 }
 
+/* ================= image import (OCR, fully in browser) ================= */
+let imRows = [], imWorker = null;
+function imDigits(s){ return s.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)); }
+function imMsg(s){
+  const h = document.getElementById("imPreview"); h.classList.remove("hidden"); h.innerHTML = "";
+  const m = document.createElement("div"); m.className = "xl-msg"; m.id = "imMsg"; m.textContent = s; h.appendChild(m);
+}
+function imParseLine(raw){
+  let s = imDigits(raw).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim();
+  s = s.replace(/\s*[-–.)]\s*\d{1,2}\s*$/, "").replace(/^\s*\d{1,2}\s*[-–.)]\s*/, "");
+  s = s.replace(/^\s*(?:\d{1,2}\s*[.)\-]|[-–•*·○●□☐☑✓✔>»]+)\s*/, "").trim();
+  if (s.length < 2) return null;
+  let date = "", time = "", m;
+  const y0 = new Date().getFullYear();
+  if ((m = s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/)) && +m[2] <= 12 && +m[3] <= 31){
+    date = m[1] + "-" + pad(+m[2]) + "-" + pad(+m[3]); s = s.replace(m[0], " ");
+  } else if ((m = s.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})(?!\d)/)) && +m[2] <= 12 && +m[1] <= 31){
+    date = (m[3].length === 2 ? "20" + m[3] : m[3]) + "-" + pad(+m[2]) + "-" + pad(+m[1]); s = s.replace(m[0], " ");
+  } else if ((m = s.match(/(?<![\d:])(\d{1,2})[\/](\d{1,2})(?![\d:])/)) && +m[2] <= 12 && +m[1] <= 31){
+    date = y0 + "-" + pad(+m[2]) + "-" + pad(+m[1]); s = s.replace(m[0], " ");
+  } else if (/(بكرة|بكره|tomorrow)/i.test(s)){
+    const d = new Date(); d.setDate(d.getDate() + 1);
+    date = d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); s = s.replace(/(بكرة|بكره|tomorrow)/i, " ");
+  } else if (/(النهاردة|النهارده|اليوم|today)/i.test(s)){
+    const d = new Date();
+    date = d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); s = s.replace(/(النهاردة|النهارده|اليوم|today)/i, " ");
+  }
+  if ((m = s.match(/(\d{1,2}):(\d{2})\s*(am|pm|ص|م)?/i))){
+    let h = +m[1]; const mi = +m[2], ap = (m[3] || "").toLowerCase();
+    if ((ap === "pm" || ap === "م") && h < 12) h += 12;
+    if ((ap === "am" || ap === "ص") && h === 12) h = 0;
+    if (h <= 23 && mi <= 59){ time = pad(h) + ":" + pad(mi); s = s.replace(m[0], " "); }
+  }
+  s = s.replace(/[|_~`]+/g, " ").replace(/\s+/g, " ").replace(/^[\s\-–:،,.]+|[\s\-–:،,]+$/g, "").trim();
+  if (s.length < 2) return null;
+  return { name: s, date, time, cat: "other" };
+}
+function imLoadScript(src){
+  return new Promise((res, rej) => {
+    if (window.Tesseract) return res();
+    const sc = document.createElement("script"); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error("load"));
+    document.head.appendChild(sc);
+  });
+}
+async function imPrepare(file){
+  const bmp = await createImageBitmap(file);
+  const max = 2200, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+  let lo = 255, hi = 0;
+  for (let i = 0; i < d.length; i += 4){ const v = (d[i]*0.299 + d[i+1]*0.587 + d[i+2]*0.114) | 0; d[i] = d[i+1] = d[i+2] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+  const span = Math.max(1, hi - lo);
+  for (let i = 0; i < d.length; i += 4){ const v = Math.max(0, Math.min(255, (d[i] - lo) * 255 / span)); d[i] = d[i+1] = d[i+2] = v; }
+  g.putImageData(im, 0, 0);
+  return c;
+}
+async function handleImageFile(inp){
+  const f = inp.files && inp.files[0];
+  inp.value = "";
+  if (!f) return;
+  imMsg(t("imLoad"));
+  try {
+    await imLoadScript("ocr/tesseract.min.js");
+    if (!imWorker){
+      imWorker = await Tesseract.createWorker("ara+eng", 1, {
+        workerPath: "ocr/worker.min.js", corePath: "ocr/", langPath: "ocr/lang", gzip: false,
+        logger: m => { if (m.status === "recognizing text"){ const e = document.getElementById("imMsg"); if (e) e.textContent = t("imRead").replace("%d", Math.round(m.progress * 100)); } }
+      });
+    }
+    imMsg(t("imRead").replace("%d", 0));
+    const canvas = await imPrepare(f);
+    const r = await imWorker.recognize(canvas);
+    const lines = (r.data.text || "").split(/\n+/).map(imParseLine).filter(Boolean);
+    if (!lines.length){ imMsg(t("imNone")); return; }
+    imRows = lines;
+    renderImPreview();
+  } catch(err){
+    console.error(err);
+    imMsg(t("imErr"));
+  }
+}
+function imKey(x){ return x.name.trim() + "|" + (x.date || "") + "|" + (x.time || ""); }
+function renderImPreview(){
+  const host = document.getElementById("imPreview");
+  host.classList.remove("hidden"); host.innerHTML = "";
+  const hint = document.createElement("div"); hint.className = "xl-msg"; hint.textContent = t("imHint"); host.appendChild(hint);
+  imRows.forEach((x, i) => {
+    const d = document.createElement("div"); d.className = "xl-row img-row";
+    const nm = document.createElement("input"); nm.type = "text"; nm.className = "img-name"; nm.value = x.name; nm.dir = "auto";
+    nm.oninput = () => { x.name = nm.value; imMark(); };
+    const l = document.createElement("div"); l.className = "img-line";
+    const dt = document.createElement("input"); dt.type = "date"; dt.value = x.date || ""; dt.oninput = () => { x.date = dt.value; imMark(); };
+    const tm = document.createElement("input"); tm.type = "time"; tm.value = x.time || ""; tm.oninput = () => { x.time = tm.value; imMark(); };
+    const ct = document.createElement("select");
+    [["work","catWork"],["home","catHome"],["other","catOther"]].forEach(([v,k]) => { const o = document.createElement("option"); o.value = v; o.textContent = t(k); ct.appendChild(o); });
+    ct.value = x.cat; ct.onchange = () => { x.cat = ct.value; };
+    const del = document.createElement("button"); del.type = "button"; del.className = "btn ghost img-del"; del.textContent = t("imDel");
+    del.onclick = () => { imRows.splice(i, 1); renderImPreview(); };
+    l.append(dt, tm, ct, del);
+    const st = document.createElement("div"); st.className = "xl-meta"; st.id = "imSt" + i;
+    d.append(nm, l, st); host.appendChild(d);
+  });
+  const row = document.createElement("div"); row.className = "row";
+  const add = document.createElement("button"); add.className = "btn"; add.type = "button"; add.id = "imAdd"; add.onclick = confirmImageImport;
+  const cancel = document.createElement("button"); cancel.className = "btn ghost"; cancel.type = "button"; cancel.textContent = t("cancelBtn");
+  cancel.onclick = () => { imRows = []; host.classList.add("hidden"); };
+  row.append(add, cancel); host.appendChild(row);
+  imMark();
+}
+function imStatus(){
+  const existing = new Set(tasks.map(x => imKey(x))), seen = new Set();
+  return imRows.map(x => {
+    const k = imKey(x); const bad = !x.name.trim();
+    const dup = !bad && (existing.has(k) || seen.has(k)); seen.add(k);
+    return { bad, dup };
+  });
+}
+function imMark(){
+  const st = imStatus();
+  st.forEach((s, i) => {
+    const e = document.getElementById("imSt" + i); if (!e) return;
+    e.innerHTML = "";
+    const c = document.createElement("span"); c.className = "chip" + ((s.bad || s.dup) ? " late" : "");
+    c.textContent = s.bad ? "⚠️ " + t("xlNoName") : s.dup ? "⏭ " + t("imDup") : "✅ " + t("xlOk");
+    e.appendChild(c);
+  });
+  const n = st.filter(s => !s.bad && !s.dup).length;
+  const add = document.getElementById("imAdd");
+  if (add){ add.textContent = t("xlAdd").replace("%d", n); add.disabled = !n; }
+}
+function confirmImageImport(){
+  const st = imStatus(); let n = 0;
+  imRows.forEach((x, i) => {
+    if (st[i].bad || st[i].dup) return;
+    tasks.push({ id: uid(), name: x.name.trim(), notes: "", date: x.date || "", time: x.time || "", cat: x.cat || "other", repeat: "none", imp: false, done: false, createdAt: Date.now() });
+    n++;
+  });
+  const skipped = imRows.length - n;
+  imRows = []; save(); render();
+  imMsg(t("xlDone").replace("%d", n) + (skipped ? " " + t("xlSkipped").replace("%d", skipped) : ""));
+}
+
 /* ================= init ================= */
 (function init(){
   tasks.forEach(x => { x.cat = normCat(x.cat); });
+  document.getElementById("imFile").addEventListener("change", () => handleImageFile(document.getElementById("imFile")));
   document.getElementById("xlFile").addEventListener("change", () => handleExcelFile(document.getElementById("xlFile")));
   save();
   applyTheme();

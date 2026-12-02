@@ -576,7 +576,8 @@ async function drvSend(x){
   drvSay("بيتبعت للسواق...");
   try{
     const r=await drvCall("a_task",{pin,title:x.name,note,driver_id:id,ref:x.id});
-    drvSay(r.ok?(r.pushed?"✅ اتبعتت للسواق وجاله إشعار":"✅ اتبعتت للسواق (هتظهر عنده لما يفتح التطبيق، الإشعارات مش مفعلة عنده)"):"❌ ماتبعتتش للسواق، جرب تاني");
+    if(r.ok&&r.code){x.code=r.code;x.notes=(x.notes?x.notes+"\n":"")+"🔑 كود المهمة: "+r.code;save();render();}
+    drvSay(r.ok?((r.pushed?"✅ اتبعتت للسواق وجاله إشعار":"✅ اتبعتت للسواق (هتظهر عنده لما يفتح التطبيق)")+" · الكود: "+r.code):"❌ ماتبعتتش للسواق، جرب تاني");
   }catch(e){drvSay("❌ ماتبعتتش للسواق (النت؟)");}
 }
 async function drvSyncDone(){

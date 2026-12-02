@@ -66,7 +66,8 @@ function tr(s){
   if(k.includes(" · "))return k.split(" · ").map(tr).join(" · ");
   for(const [re,f] of RULES){const m=k.match(re);if(m)return f(m);}
   if(k.includes(" · ")){return k.split(" · ").map(tr).join(" · ");}
-  return s;
+  const f=s.replace(/السواق:/g,"Driver:").replace(/الكود:/g,"Code:").replace(/آخر ظهور:/g,"Last seen:").replace(/(Last seen:) لسه/,"$1 never").replace(/لسه:/g,"Pending:").replace(/،/g,",");
+  return f;
 }
 if(LANG==="en"){
   const _c=window.confirm;window.confirm=m=>_c(tr(m));const _p=window.prompt;window.prompt=m=>_p(tr(m));

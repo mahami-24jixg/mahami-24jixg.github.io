@@ -72,7 +72,7 @@ if(LANG==="en"){
   let busy=false;
   const scan=()=>{if(busy)return;busy=true;
     const w=document.createTreeWalker(document.body||document.documentElement,NodeFilter.SHOW_TEXT);let n;
-    while(n=w.nextNode()){const v=n.nodeValue;if(AR.test(v)){const t=tr(v);if(t!==v)n.nodeValue=v.replace(v.trim(),t);}}
+    while(n=w.nextNode()){const v=n.nodeValue;if(AR.test(v)){const nv=v.replace(v.trim(),tr(v));if(nv!==v)n.nodeValue=nv;}}
     document.querySelectorAll("[placeholder]").forEach(e=>{const p=e.getAttribute("placeholder");if(AR.test(p)){const t=tr(p);if(t!==p)e.setAttribute("placeholder",t);}});
     if(AR.test(document.title))document.title=tr(document.title);
     busy=false;};

@@ -253,6 +253,11 @@
           <option value="weekly" data-k="repWeekly"></option>
         </select>
       </div>
+      <div class="row" id="drvRow">
+        <select id="fDriver" style="display:none"></select>
+        <button class="btn ghost" type="button" id="drvLink" onclick="drvConnect()" style="font-size:13px">🚚 ربط بالسواقين</button>
+      </div>
+      <div id="drvStatus" style="font-size:13px;opacity:.85"></div>
       <div class="row">
         <label class="imp-toggle"><input type="checkbox" id="fImp"> <span data-k="impLbl"></span></label>
         <button class="btn" style="flex:2" type="submit" id="fSubmit" data-k="addBtn"></button>
@@ -542,10 +547,46 @@ function cancelEdit(){
   document.getElementById("fSubmit").textContent = t("addBtn");
   document.getElementById("fCancel").classList.add("hidden");
 }
+
+/* ===== driver link (optional, separate system) ===== */
+const DAPI="https://onmkxuulunsurfljuzgb.supabase.co/functions/v1/drivers/";
+function drvSay(m){const e=document.getElementById("drvStatus");if(e)e.textContent=m;}
+async function drvCall(a,b){const r=await fetch(DAPI+a,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});return r.json();}
+async function drvLoad(){
+  const pin=localStorage.getItem("mahami_drvpin");if(!pin)return;
+  const sel=document.getElementById("fDriver"),btn=document.getElementById("drvLink");
+  try{
+    const s=await drvCall("a_state",{pin});
+    if(s.error==="pin"){localStorage.removeItem("mahami_drvpin");drvSay("كلمة سر السواقين غلط");return;}
+    if(!s.drivers)return;
+    const cur=sel.value;
+    sel.innerHTML='<option value="">🚚 بدون سواق</option>'+s.drivers.map(d=>'<option value="'+d.id+'">🚚 '+d.name.replace(/</g,"&lt;")+(d.phone?" · "+d.phone.replace(/</g,"&lt;"):"")+'</option>').join("");
+    sel.value=cur;sel.style.display="";btn.style.display="none";
+  }catch(e){}
+}
+function drvConnect(){
+  const pin=prompt("اكتب كلمة سر إدارة السواقين");if(!pin)return;
+  localStorage.setItem("mahami_drvpin",pin.trim());drvLoad();
+}
+async function drvSend(x){
+  const sel=document.getElementById("fDriver");
+  const id=x.driver;if(!id)return;
+  const pin=localStorage.getItem("mahami_drvpin");if(!pin)return;
+  let txt="📋 مهمة: "+x.name;
+  if(x.notes)txt+="\n"+x.notes;
+  if(x.date||x.time)txt+="\n🗓 "+(x.date||"")+(x.time?" "+x.time:"");
+  drvSay("بيتبعت للسواق...");
+  try{
+    const r=await drvCall("a_send",{pin,text:txt,targets:[id]});
+    drvSay(r.ok?(r.pushed?"✅ اتبعتت للسواق وجاله إشعار":"✅ اتبعتت للسواق (هتظهر عنده لما يفتح التطبيق، الإشعارات مش مفعلة عنده)"):"❌ ماتبعتتش للسواق، جرب تاني");
+  }catch(e){drvSay("❌ ماتبعتتش للسواق (النت؟)");}
+}
+document.addEventListener("DOMContentLoaded",drvLoad);
 function addTask(e){
   e.preventDefault();
   const name = document.getElementById("fName").value.trim();
   if (!name) return false;
+  const drvId = (document.getElementById("fDriver")||{}).value || "";
   if (editingId){
     const x = tasks.find(y=>y.id===editingId);
     if (x){
@@ -556,6 +597,7 @@ function addTask(e){
       x.cat = document.getElementById("fCat").value;
       x.repeat = document.getElementById("fRepeat").value;
       x.imp = document.getElementById("fImp").checked;
+      if (drvId){ x.driver = drvId; drvSend(x); }
     }
     editingId = null;
     document.getElementById("fSubmit").textContent = t("addBtn");
@@ -563,8 +605,8 @@ function addTask(e){
     save(); e.target.reset(); render();
     return false;
   }
-  tasks.push({
-    id: uid(), name,
+  const _nt = {
+    id: uid(), name, driver: drvId,
     notes: document.getElementById("fNotes").value.trim(),
     date: document.getElementById("fDate").value || "",
     time: document.getElementById("fTime").value || "",
@@ -572,7 +614,9 @@ function addTask(e){
     repeat: document.getElementById("fRepeat").value,
     imp: document.getElementById("fImp").checked,
     done: false, createdAt: Date.now()
-  });
+  };
+  tasks.push(_nt);
+  if (drvId) drvSend(_nt);
   save();
   e.target.reset();
   document.getElementById("fName").focus();

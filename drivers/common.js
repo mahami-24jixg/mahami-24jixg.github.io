@@ -63,16 +63,17 @@ const AR=/[\u0600-\u06FF]/;
 function tr(s){
   if(LANG!=="en"||!AR.test(s))return s;
   const k=s.trim();if(EN[k])return EN[k];
+  if(k.includes(" · "))return k.split(" · ").map(tr).join(" · ");
   for(const [re,f] of RULES){const m=k.match(re);if(m)return f(m);}
   if(k.includes(" · ")){return k.split(" · ").map(tr).join(" · ");}
   return s;
 }
 if(LANG==="en"){
   const _c=window.confirm;window.confirm=m=>_c(tr(m));const _p=window.prompt;window.prompt=m=>_p(tr(m));
-  let busy=false;
+  let busy=false;const seen=new WeakMap();
   const scan=()=>{if(busy)return;busy=true;
     const w=document.createTreeWalker(document.body||document.documentElement,NodeFilter.SHOW_TEXT);let n;
-    while(n=w.nextNode()){const v=n.nodeValue;if(AR.test(v)){const nv=v.replace(v.trim(),tr(v));if(nv!==v)n.nodeValue=nv;}}
+    while(n=w.nextNode()){const v=n.nodeValue;if(AR.test(v)){if(seen.get(n)===v)continue;const nv=v.replace(v.trim(),tr(v));if(nv!==v)n.nodeValue=nv;seen.set(n,nv);}}
     document.querySelectorAll("[placeholder]").forEach(e=>{const p=e.getAttribute("placeholder");if(AR.test(p)){const t=tr(p);if(t!==p)e.setAttribute("placeholder",t);}});
     if(AR.test(document.title))document.title=tr(document.title);
     busy=false;};

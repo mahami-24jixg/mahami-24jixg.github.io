@@ -566,22 +566,41 @@ async function drvLoad(){
 }
 function drvConnect(){
   const pin=prompt("اكتب كلمة سر إدارة السواقين");if(!pin)return;
-  localStorage.setItem("mahami_drvpin",pin.trim());drvLoad();
+  localStorage.setItem("mahami_drvpin",pin.trim());drvLoad();drvAdminPush();
 }
 async function drvSend(x){
-  const sel=document.getElementById("fDriver");
   const id=x.driver;if(!id)return;
   const pin=localStorage.getItem("mahami_drvpin");if(!pin)return;
-  let txt="📋 مهمة: "+x.name;
-  if(x.notes)txt+="\n"+x.notes;
-  if(x.date||x.time)txt+="\n🗓 "+(x.date||"")+(x.time?" "+x.time:"");
+  let note=x.notes||"";
+  if(x.date||x.time)note+=(note?"\n":"")+"🗓 "+(x.date||"")+(x.time?" "+x.time:"");
   drvSay("بيتبعت للسواق...");
   try{
-    const r=await drvCall("a_send",{pin,text:txt,targets:[id]});
+    const r=await drvCall("a_task",{pin,title:x.name,note,driver_id:id,ref:x.id});
     drvSay(r.ok?(r.pushed?"✅ اتبعتت للسواق وجاله إشعار":"✅ اتبعتت للسواق (هتظهر عنده لما يفتح التطبيق، الإشعارات مش مفعلة عنده)"):"❌ ماتبعتتش للسواق، جرب تاني");
   }catch(e){drvSay("❌ ماتبعتتش للسواق (النت؟)");}
 }
-document.addEventListener("DOMContentLoaded",drvLoad);
+async function drvSyncDone(){
+  const pin=localStorage.getItem("mahami_drvpin");if(!pin)return;
+  const refs=tasks.filter(x=>x.driver&&!x.done).map(x=>x.id);if(!refs.length)return;
+  try{
+    const r=await drvCall("a_refs",{pin,refs});let ch=false;
+    for(const it of (r.items||[])){const x=tasks.find(y=>y.id===it.ref);
+      if(x&&!x.done){x.done=true;x.doneBy=it.driver;ch=true;
+        x.notes=(x.notes?x.notes+"\n":"")+"✅ خلصه السواق: "+it.driver+" ("+new Date(it.delivered_at).toLocaleString("ar-EG",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"})+")";}}
+    if(ch){save();render();}
+  }catch(e){}
+}
+async function drvAdminPush(){
+  try{
+    const pin=localStorage.getItem("mahami_drvpin");if(!pin||!("serviceWorker"in navigator))return;
+    const reg=await navigator.serviceWorker.getRegistration();if(!reg)return;
+    const sub=await reg.pushManager.getSubscription();if(!sub)return;
+    await drvCall("a_sub",{pin,subscription:sub.toJSON()});
+  }catch(e){}
+}
+setInterval(drvSyncDone,20000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)drvSyncDone();});
+document.addEventListener("DOMContentLoaded",()=>{drvLoad();drvAdminPush();drvSyncDone();});
 function addTask(e){
   e.preventDefault();
   const name = document.getElementById("fName").value.trim();
@@ -597,7 +616,7 @@ function addTask(e){
       x.cat = document.getElementById("fCat").value;
       x.repeat = document.getElementById("fRepeat").value;
       x.imp = document.getElementById("fImp").checked;
-      if (drvId){ x.driver = drvId; drvSend(x); }
+      if (drvId && drvId !== x.driver){ x.driver = drvId; drvSend(x); }
     }
     editingId = null;
     document.getElementById("fSubmit").textContent = t("addBtn");

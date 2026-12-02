@@ -24,8 +24,9 @@ async function load(first){
   const ids=s.msgs.map(m=>m.id);
   if(known&&ids.some(i=>!known.includes(i)))beep();known=ids;
   $("#msgs").innerHTML=s.msgs.length?s.msgs.map(m=>`<div class="item ${m.seen?"":"new"}"><div class="msg">${esc(m.text)}</div><div class="small">${fmt(m.created_at)}</div>${m.seen?'<div class="small ok">✔ استلمت</div>':`<button class="g s" onclick="ack(${m.id})">✔ تم الاستلام</button>`}</div>`).join(""):'<div class="small">مفيش تعليمات لسه.</div>';
-  $("#orders").innerHTML=s.orders.length?s.orders.map(o=>`<div class="item"><b>${esc(o.title)}</b>${o.note?`<div class="small">${esc(o.note)}</div>`:""}<div class="${o.status==="delivered"?"ok":"warn"}">${o.status==="delivered"?"✅ اتسلم "+fmt(o.delivered_at):"⏳ لسه"}</div></div>`).join(""):'<div class="small">مفيش طلبات.</div>';
+  $("#orders").innerHTML=s.orders.length?s.orders.map(o=>`<div class="item"><b>${esc(o.title)}</b>${o.note?`<div class="small">${esc(o.note)}</div>`:""}<div class="${o.status==="delivered"?"ok":"warn"}">${o.status==="delivered"?"✅ اتسلم "+fmt(o.delivered_at):"⏳ لسه"}</div>${o.status==="delivered"?"":`<button class="g s" style="margin-top:6px" onclick="done(${o.id})">✔ خلصت المهمة</button>`}</div>`).join(""):'<div class="small">مفيش طلبات.</div>';
 }
+async function done(id){if(!confirm("تأكيد إنك خلصت المهمة؟"))return;const r=await api("d_done",{dcode:CODE,id});if(r.ok){toast("✅ اتسجل: "+r.title);beep();load();}else toast("حصلت مشكلة");}
 async function ack(id){await api("d_ack",{dcode:CODE,msg_id:id});load();}
 function show(){$("#login").style.display=CODE?"none":"block";$("#app").style.display=CODE?"block":"none";clearInterval(t);if(CODE){known=null;load();t=setInterval(load,8000);}}
 $("#go").onclick=()=>{CODE=$("#code").value.trim().toLowerCase();if(!CODE)return;localStorage.setItem("dcode",CODE);show();};

@@ -1,4 +1,4 @@
-const CACHE = "mahami-v12";
+const CACHE = "mahami-v13";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-180.png", "./xlsx.full.min.js", "./mahami-template.xlsx"];
 
 self.addEventListener("install", (e) => {

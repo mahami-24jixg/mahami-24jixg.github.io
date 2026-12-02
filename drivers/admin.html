@@ -10,7 +10,7 @@
 <div class="card"><h2>📦 طلب / مشوار جديد</h2><input id="otitle" placeholder="اسم الطلب (مثال: تسليم مواسير للموقع 3)"><input id="onote" placeholder="ملاحظة (اختياري)">
 <select id="odrv"><option value="">أي سواق</option></select><input id="ocode" placeholder="كود/باركود الطلب (فاضي = يتولد تلقائي)" dir="ltr"><button class="big" id="oadd">إضافة الطلب</button></div>
 <div class="card"><h2>الطلبات</h2><div id="orders"></div></div>
-<div class="card"><h2>👷 السواقين</h2><div id="drivers"></div><div class="row" style="margin-top:8px"><input id="dname" placeholder="اسم السواق" style="flex:1;margin:0"><button id="dadd">إضافة</button></div>
+<div class="card"><h2>👷 السواقين</h2><div id="drivers"></div><input id="dname" placeholder="اسم السواق"><input id="dphone" type="tel" placeholder="رقم الموبايل" dir="ltr"><button class="big" id="dadd">إضافة سواق</button>
 <p class="small">كل سواق ليه كود. ابعتله الكود + رابط التطبيق، يفتحه ويدخل الكود.</p></div>
 <p class="small" style="text-align:center"><a href="#" id="out" style="color:#94a3b8">خروج</a></p></div>
 <script src="common.js"></script><script>
@@ -25,7 +25,7 @@ async function load(){
   if(!document.activeElement||document.activeElement.type!=="checkbox")
   $("#targets").innerHTML=s.drivers.map(d=>`<label class="chip"><input type="checkbox" value="${d.id}" style="width:auto;margin:0 0 0 6px" ${keep.includes(d.id)?"checked":""}>${esc(d.name)}</label>`).join("")||'<span class="small">ضيف سواقين الأول</span>';
   const cur=$("#odrv").value;$("#odrv").innerHTML='<option value="">أي سواق</option>'+s.drivers.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join("");$("#odrv").value=cur;
-  $("#drivers").innerHTML=s.drivers.map(d=>`<div class="item row"><div style="flex:1"><b>${esc(d.name)}</b> ${d.push?'<span class="ok">🔔</span>':'<span class="warn small">بدون إشعارات</span>'}<div class="small">الكود: <b dir="ltr">${d.code}</b> · آخر ظهور: ${d.last_seen?fmt(d.last_seen):"لسه"}</div></div><button class="r s" onclick="delD('${d.id}')">حذف</button></div>`).join("")||'<div class="small">مفيش سواقين.</div>';
+  $("#drivers").innerHTML=s.drivers.map(d=>`<div class="item row"><div style="flex:1"><b>${esc(d.name)}</b>${d.phone?` <a href="tel:${esc(d.phone)}" dir="ltr" style="color:#93c5fd">📞 ${esc(d.phone)}</a>`:""} ${d.push?'<span class="ok">🔔</span>':'<span class="warn small">بدون إشعارات</span>'}<div class="small">الكود: <b dir="ltr">${d.code}</b> · آخر ظهور: ${d.last_seen?fmt(d.last_seen):"لسه"}</div></div><button class="r s" onclick="delD('${d.id}')">حذف</button></div>`).join("")||'<div class="small">مفيش سواقين.</div>';
   $("#msgs").innerHTML=s.msgs.map(m=>{const tg=m.targets||s.drivers.map(d=>d.id);const got=s.acks.filter(a=>a.msg_id===m.id).map(a=>a.driver_id);
     const miss=tg.filter(x=>!got.includes(x)&&dn[x]);
     return `<div class="item"><div class="msg">${esc(m.text)}</div><div class="small">${fmt(m.created_at)} · ${m.targets?"مخصوص":"للكل"}</div><div class="small ${miss.length?"warn":"ok"}">استلم ${got.filter(x=>dn[x]).length} من ${tg.filter(x=>dn[x]).length}${miss.length?" · لسه: "+miss.map(x=>esc(dn[x])).join("، "):" ✔"}</div></div>`;}).join("")||'<div class="small">لسه.</div>';
@@ -42,8 +42,8 @@ $("#send").onclick=async()=>{const text=$("#txt").value.trim();if(!text)return;c
 $("#oadd").onclick=async()=>{const title=$("#otitle").value.trim();if(!title)return;
   const r=await api("a_add_order",{pin:PIN,title,note:$("#onote").value,driver_id:$("#odrv").value||null,code:$("#ocode").value});
   if(r.ok){toast("اتضاف. الكود: "+r.order.code);["#otitle","#onote","#ocode"].forEach(x=>$(x).value="");load();}else toast("حصلت مشكلة");};
-$("#dadd").onclick=async()=>{const name=$("#dname").value.trim();if(!name)return;const r=await api("a_add_driver",{pin:PIN,name});
-  if(r.ok){toast("الكود: "+r.driver.code);$("#dname").value="";load();}};
+$("#dadd").onclick=async()=>{const name=$("#dname").value.trim();if(!name)return;const r=await api("a_add_driver",{pin:PIN,name,phone:$("#dphone").value});
+  if(r.ok){toast("الكود: "+r.driver.code);$("#dname").value="";$("#dphone").value="";load();}};
 $("#pushBtn").onclick=async()=>{const r=await enablePush(sub=>api("a_sub",{pin:PIN,subscription:sub}));
   if(r.ok){toast("تم ✅");$("#pushCard").style.display="none";}
   else $("#pushMsg").textContent={ios:"على الايفون: أضف الصفحة للشاشة الرئيسية وافتحها من الأيقونة وبعدين فعّل.",unsupported:"المتصفح مش بيدعم الإشعارات.",denied:"الإشعارات متمنوعة من الإعدادات.",server:"حصلت مشكلة."}[r.err]||"";};

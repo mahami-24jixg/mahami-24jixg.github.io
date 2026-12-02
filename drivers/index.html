@@ -1,0 +1,49 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>سواقين المشروع</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="سواقين"></head><body>
+<div id="login" style="display:none"><h1>🚚 سواقين المشروع</h1><div class="card"><h2>دخول السواق</h2><p class="small">اكتب الكود اللي المسؤول اداهولك.</p>
+<input id="code" placeholder="الكود" autocapitalize="none" autocomplete="off" dir="ltr"><button class="big" id="go">دخول</button><div id="lerr" class="warn"></div></div></div>
+<div id="app" style="display:none">
+<h1>🚚 أهلاً <span id="nm"></span></h1>
+<div class="card" id="pushCard"><div id="pushMsg" class="small"></div><button class="big g" id="pushBtn">🔔 فعّل الإشعارات</button></div>
+<div class="card"><h2>📢 التعليمات</h2><div id="msgs"></div></div>
+<div class="card"><h2>📦 تسليم طلب</h2><p class="small">امسح الباركود أو اكتب الكود اللي على الطلب.</p>
+<button class="big" id="scan" style="display:none;margin-bottom:8px">📷 مسح الباركود</button>
+<video id="vid" playsinline muted style="width:100%;border-radius:10px;display:none;margin-bottom:8px"></video>
+<div class="row"><input id="dcode" placeholder="كود الطلب" dir="ltr" style="flex:1;margin:0"><button class="g" id="dbtn">تم التسليم</button></div></div>
+<div class="card"><h2>طلباتي</h2><div id="orders"></div></div>
+<p class="small" style="text-align:center"><a href="#" id="out" style="color:#94a3b8">خروج</a></p></div>
+<script src="common.js"></script><script>
+let CODE=localStorage.getItem("dcode")||"",known=null,t=null;
+async function load(first){
+  const s=await api("d_state",{dcode:CODE});
+  if(s.error==="code"){localStorage.removeItem("dcode");CODE="";show();$("#lerr").textContent="الكود غلط";return;}
+  if(s.error)return;
+  $("#nm").textContent=s.name;
+  $("#pushCard").style.display=s.push?"none":"block";
+  const ids=s.msgs.map(m=>m.id);
+  if(known&&ids.some(i=>!known.includes(i)))beep();known=ids;
+  $("#msgs").innerHTML=s.msgs.length?s.msgs.map(m=>`<div class="item ${m.seen?"":"new"}"><div class="msg">${esc(m.text)}</div><div class="small">${fmt(m.created_at)}</div>${m.seen?'<div class="small ok">✔ استلمت</div>':`<button class="g s" onclick="ack(${m.id})">✔ تم الاستلام</button>`}</div>`).join(""):'<div class="small">مفيش تعليمات لسه.</div>';
+  $("#orders").innerHTML=s.orders.length?s.orders.map(o=>`<div class="item"><b>${esc(o.title)}</b>${o.note?`<div class="small">${esc(o.note)}</div>`:""}<div class="${o.status==="delivered"?"ok":"warn"}">${o.status==="delivered"?"✅ اتسلم "+fmt(o.delivered_at):"⏳ لسه"}</div></div>`).join(""):'<div class="small">مفيش طلبات.</div>';
+}
+async function ack(id){await api("d_ack",{dcode:CODE,msg_id:id});load();}
+function show(){$("#login").style.display=CODE?"none":"block";$("#app").style.display=CODE?"block":"none";clearInterval(t);if(CODE){known=null;load();t=setInterval(load,8000);}}
+$("#go").onclick=()=>{CODE=$("#code").value.trim().toLowerCase();if(!CODE)return;localStorage.setItem("dcode",CODE);show();};
+$("#out").onclick=e=>{e.preventDefault();localStorage.removeItem("dcode");CODE="";show();};
+$("#pushBtn").onclick=async()=>{const r=await enablePush(sub=>api("d_sub",{dcode:CODE,subscription:sub}));
+  if(r.ok){toast("تم تفعيل الإشعارات ✅");load();}
+  else $("#pushMsg").textContent={ios:"على الايفون: دوس زرار المشاركة ثم «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من الأيقونة وبعدين فعّل الإشعارات.",unsupported:"المتصفح ده مش بيدعم الإشعارات.",denied:"الإشعارات متمنوعة. فعّلها من إعدادات المتصفح.",server:"حصلت مشكلة، جرب تاني."}[r.err]||"";};
+async function deliver(code){
+  const r=await api("d_deliver",{dcode:CODE,code});
+  if(r.ok){toast("✅ تم تسجيل التسليم: "+r.title);$("#dcode").value="";beep();load();}
+  else toast({notfound:"الكود مش موجود أو مش بتاعك",already:"الطلب ده اتسلم قبل كده",empty:"اكتب الكود"}[r.error]||"حصلت مشكلة");
+}
+$("#dbtn").onclick=()=>deliver($("#dcode").value.trim());
+if("BarcodeDetector"in window){$("#scan").style.display="block";$("#scan").onclick=async()=>{
+  const v=$("#vid");let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});}catch(e){toast("الكاميرا مش مسموحة");return;}
+  v.srcObject=st;v.style.display="block";await v.play();const bd=new BarcodeDetector();let done=false;
+  const stop=()=>{done=true;st.getTracks().forEach(x=>x.stop());v.style.display="none";};
+  (async function loop(){if(done)return;try{const r=await bd.detect(v);if(r.length){stop();deliver(r[0].rawValue);return;}}catch(e){}setTimeout(loop,300);})();
+  setTimeout(()=>{if(!done)stop();},45000);};}
+show();
+</script></body></html>

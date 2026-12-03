@@ -53,14 +53,14 @@ button.g{background:linear-gradient(135deg,#10b981,#14b8a6)}button.r{background:
 `;
 document.head.insertAdjacentHTML("beforeend","<style>"+CSS+"</style>");
 function toast(t){let e=$("#toast");if(!e){e=document.createElement("div");e.id="toast";document.body.appendChild(e);}e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3500);}
-const PRIO={urgent:"🔴 عاجل",high:"🟠 مهم",normal:"🔵 عادي",low:"⚪ منخفض"};
-const ROLE={engineer:"مهندس",dc:"DC (مراقب وثائق)"};
+const PRIO={urgent:"🔴 عاجل",high:"🟠 عالي",normal:"🔵 متوسط",low:"⚪ منخفض"};
+const ROLE={engineer:"مهندس",dc:"DC (مراقب وثائق)",qa:"QA (ضمان الجودة)"};
 function ticks(t){return[t.received_at?"✔ وصلت":"",t.seen_at?"👁 شافها":"",t.accepted_at?"👍 قبلها":"",t.status==="declined"?"❌ اعتذر"+(t.decline_reason?" ("+t.decline_reason+")":""):"",t.status==="done"?"✅ خلصها "+fmt(t.done_at):""].filter(Boolean).join(" · ")||"⏳ لسه ما وصلتش";}
 /* ===== i18n ===== */
 const EN={
 "Team Quality":"Team Quality","فريق الجودة":"Quality Team",
 "دخول":"Log in","الكود":"Code","كلمة السر":"Password","الكود غلط":"Wrong code","كلمة السر غلط":"Wrong password","خروج":"Log out","حذف":"Delete","إرسال":"Send","حصلت مشكلة":"Something went wrong","تم ✅":"Done ✅",
-"🔴 عاجل":"🔴 Urgent","🟠 مهم":"🟠 High","🔵 عادي":"🔵 Normal","⚪ منخفض":"⚪ Low","عاجل":"Urgent","مهم":"High","عادي":"Normal","منخفض":"Low",
+"🔴 عاجل":"🔴 Urgent","🟠 عالي":"🟠 High","🔵 متوسط":"🔵 Medium","⚪ منخفض":"⚪ Low","عاجل":"Urgent","عالي":"High","متوسط":"Medium","منخفض":"Low","QA (ضمان الجودة)":"QA (Quality Assurance)","👥 الفرق":"👥 Teams","👤 الأفراد":"👤 People","اختار الجهة":"Choose recipients","📢 تعليمات للفريق":"📢 Team instructions","اكتب التعليمات...":"Write the instructions...","📢 أرسل تعليمات":"📢 Send instructions","اتبعتت ✅ للجميع":"Sent ✅","المسمى الوظيفي (مثال: Civil QC Engineer)":"Job title (e.g. Civil QC Engineer)","الفريق / التخصص (مثال: Electrical)":"Team / discipline (e.g. Electrical)","الأولوية":"Priority","الترتيب: الأولوية":"Sort: priority","الترتيب: الاستحقاق":"Sort: due date","الترتيب: الأحدث":"Sort: newest","📢 التعليمات":"📢 Instructions","✔ تم الاستلام":"✔ Received","✔ استلمت":"✔ Received","مفيش تعليمات لسه.":"No instructions yet.","للكل":"To all","اختار الجهة الأول":"Choose recipients first","اتسجلت ✅":"Saved ✅",
 "مهندس":"Engineer","DC (مراقب وثائق)":"DC (Document Controller)",
 "دخول الفريق":"Team login","اكتب الكودالذي اداهولك المدير.":"Enter the code your manager gave you.","اكتب الكود اللي مدير الجودة اداهولك.":"Enter the code the Quality manager gave you.",
 "🔔 فعّل الإشعارات":"🔔 Enable notifications","🔔 فعّل إشعاراتي":"🔔 Enable my notifications","مهامي":"My tasks","جديدة":"New","شغالة":"In progress","خلصت":"Done","مفتوحة":"Open","الكل":"All","محتاجة قرار":"Needs action","متأخرة":"Overdue",
@@ -80,6 +80,8 @@ const RULES=[
 [/^✅ خلصت (.*)$/,m=>"✅ Done "+m[1]],[/^❌ اعتذرت(?: \((.*)\))?$/,m=>"❌ Declined"+(m[1]?" ("+tr(m[1])+")":"")],
 [/^📅 (.*)$/,m=>"📅 "+m[1]],
 [/^أهلاً$/,()=>"Hello"],[/^✅ اتسجل: (.*)$/,m=>"✅ Saved: "+m[1]],
+[/^استلم (\d+) من (\d+) · لسه: (.*)$/,m=>"Received "+m[1]+" of "+m[2]+" · Pending: "+m[3]],
+[/^اتبعتت ✅ \((\d+)\)$/,m=>"Sent ✅ ("+m[1]+")"],[/^👥 (.*) \((\d+)\)$/,m=>"👥 "+m[1]+" ("+m[2]+")"],[/^(\d+) أعضاء$/,m=>m[1]+" members"],
 [/^(\d+) مهمة$/,m=>m[1]+" tasks"],[/^(\d+) مفتوحة$/,m=>m[1]+" open"],[/^(\d+) خلصت$/,m=>m[1]+" done"],
 [/^ملاحظة الإنجاز: (.*)$/,m=>"Completion note: "+m[1]],[/^الكود: (.*)$/,m=>"Code: "+m[1]],[/^آخر ظهور: (.*)$/,m=>"Last seen: "+m[1]],
 [/^المسؤول: (.*)$/,m=>"Assignee: "+m[1]],[/^تأكيد: (.*)؟$/,m=>"Confirm: "+tr(m[1])+"?"],

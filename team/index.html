@@ -8,6 +8,7 @@
 <div class="brand"><span class="lg"></span><b>Team Quality<small><span id="nm"></span> · <span id="rl"></span></small></b></div>
 <div class="card" id="pushCard"><div id="pushMsg" class="small"></div><button class="big" id="pushBtn">🔔 فعّل الإشعارات</button></div>
 <div class="kpis" style="margin-bottom:12px"><div class="kpi vio"><b id="kN">0</b><span>جديدة</span></div><div class="kpi teal"><b id="kP">0</b><span>شغالة</span></div></div>
+<div class="card" id="insCard" style="display:none"><h2>📢 التعليمات</h2><div id="ins"></div></div>
 <div class="tabs"><button id="tOpen" class="on">مفتوحة</button><button id="tDone">خلصت</button></div>
 <div id="list"></div>
 <p class="small" style="text-align:center"><a href="#" id="out" style="color:var(--mu)">خروج</a></p></div>
@@ -22,8 +23,11 @@ function card(x){
   else if(x.accepted_at){st='<div class="ok">👍 قبلتها</div>';btn=`<button class="g big" style="margin-top:8px" onclick="done(${x.id})">✔ خلصت</button>`;}
   else{st='<div class="warn">⏳ مستنية ردك</div>';btn=`<div class="row" style="margin-top:8px"><button class="g" onclick="acc(${x.id})">👍 قبلت</button><button class="r s" onclick="dec(${x.id},'مش متاح')">مش متاح</button><button class="r s" onclick="dec(${x.id},'عندي مهمة تانية')">عندي مهمة تانية</button><button class="r s" onclick="dec(${x.id},'خارج تخصصي')">خارج تخصصي</button></div>`;}
   return `<div class="task p-${pr} ${x.status==="done"?"done":""}"><div class="row" style="justify-content:space-between"><span class="badge ${pr}">${PRIO[pr]}</span>${x.due?`<span class="chip ${over?"bad":""}">${over?"📅 متأخرة · ":"📅 "}${fmtD(x.due)}</span>`:""}</div>
-  <h3>${esc(x.title)}</h3>${x.area?`<span class="chip">${esc(x.area)}</span>`:""}${x.details?`<div class="det">${esc(x.details)}</div>`:""}${st}${btn}</div>`;}
+  <h3>${esc(x.title)}</h3>${x.area?`<span class="chip">${esc(x.area)}</span> `:""}${x.team?`<span class="chip">👥 ${esc(x.team)}</span>`:""}${x.details?`<div class="det">${esc(x.details)}</div>`:""}${st}${btn}</div>`;}
+async function ack(id){await api("u_ack",{code:CODE,msg_id:id});load();}
 function render(){if(!S)return;
+  $("#insCard").style.display=(S.msgs||[]).length?"block":"none";
+  $("#ins").innerHTML=(S.msgs||[]).map(g=>`<div class="task ${g.seen?"done":""}" style="border-inline-start-color:var(--vio)"><div style="white-space:pre-wrap">${esc(g.text)}</div><div class="small">${fmt(g.created_at)}</div>${g.seen?'<div class="small ok">✔ استلمت</div>':`<button class="g s" style="margin-top:6px" onclick="ack(${g.id})">✔ تم الاستلام</button>`}</div>`).join("");
   const open=S.tasks.filter(x=>x.status==="pending"),done=S.tasks.filter(x=>x.status!=="pending");
   $("#kN").textContent=open.filter(x=>!x.accepted_at).length;$("#kP").textContent=open.filter(x=>x.accepted_at).length;
   const order={urgent:0,high:1,normal:2,low:3};
@@ -32,7 +36,7 @@ function render(){if(!S)return;
   if(open.length&&document.visibilityState==="visible")api("u_seen",{code:CODE});}
 async function load(){const s=await api("u_state",{code:CODE});
   if(s.error==="code"){localStorage.removeItem("tqcode");CODE="";show();$("#lerr").textContent="الكود غلط";return;}
-  if(s.error)return;S=s;$("#nm").textContent=s.name;$("#rl").textContent=ROLE[s.role]||s.role;$("#pushCard").style.display=s.push?"none":"block";
+  if(s.error)return;S=s;$("#nm").textContent=s.name;$("#rl").textContent=(s.job||ROLE[s.role]||s.role)+(s.discipline?" · "+s.discipline:"");$("#pushCard").style.display=s.push?"none":"block";
   const ids=s.tasks.filter(x=>x.status==="pending").map(x=>x.id);if(known&&ids.some(i=>!known.includes(i)))beep();known=ids;render();}
 async function acc(id){const r=await api("u_accept",{code:CODE,id});toast(r.ok?"👍 اتسجل":"حصلت مشكلة");load();}
 async function dec(id,reason){if(!confirm("تأكيد: "+reason+"؟"))return;const r=await api("u_decline",{code:CODE,id,reason});toast(r.ok?"اتسجل، اتبلغ المدير":"حصلت مشكلة");load();}

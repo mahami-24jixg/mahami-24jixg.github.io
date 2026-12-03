@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Team Quality"></head><body>
 <script src="common.js"></script>
 <div id="login" style="display:none"><div class="brand"><span class="lg"></span><b>Team Quality<small>فريق الجودة</small></b></div>
-<div class="card"><h2>دخول الفريق</h2><p class="small">اكتب الكود اللي مدير الجودة اداهولك.</p><input id="code" placeholder="الكود" autocapitalize="none" autocomplete="off" dir="ltr"><button class="big" id="go">دخول</button><div id="lerr" class="warn"></div></div></div>
+<div class="card"><h2>دخول الفريق</h2><p class="small">اكتب اسم المستخدم وكلمة السر اللي مدير الجودة اداهولك.</p><input id="un" placeholder="اسم المستخدم" autocapitalize="none" autocomplete="username" dir="ltr"><input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password" dir="ltr"><button class="big" id="go">دخول</button><div id="lerr" class="warn"></div><p class="small"><a href="#" id="fg" style="color:var(--mu)">نسيت كلمة السر؟</a></p></div></div>
 <div id="app" style="display:none">
 <div class="brand"><span class="lg"></span><b>Team Quality<small><span id="nm"></span> · <span id="rl"></span></small></b></div>
 <div class="card" id="pushCard"><div id="pushMsg" class="small"></div><button class="big" id="pushBtn">🔔 فعّل الإشعارات</button></div>
@@ -11,10 +11,10 @@
 <div class="card" id="insCard" style="display:none"><h2>📢 التعليمات</h2><div id="ins"></div></div>
 <div class="tabs"><button id="tOpen" class="on">مفتوحة</button><button id="tDone">خلصت</button></div>
 <div id="list"></div>
-<p class="small" style="text-align:center"><a href="#" id="out" style="color:var(--mu)">خروج</a></p></div>
+<p class="small" style="text-align:center"><a href="#" id="chg" style="color:var(--mu)">🔑 تغيير اسم المستخدم / كلمة السر</a> · <a href="#" id="out" style="color:var(--mu)">خروج</a></p></div>
 <script>
 document.querySelectorAll(".lg").forEach(e=>e.innerHTML=LOGO);
-let CODE=localStorage.getItem("tqcode")||"",tab="open",S=null,t=null,known=null;
+let CODE=localStorage.getItem("tqtoken")||"",tab="open",S=null,t=null,known=null;
 function card(x){
   const pr=x.priority||"normal",over=x.due&&x.due<today()&&x.status!=="done";
   let st,btn="";
@@ -35,15 +35,19 @@ function render(){if(!S)return;
   $("#list").innerHTML=list.map(card).join("")||'<div class="card small">مفيش مهام.</div>';
   if(open.length&&document.visibilityState==="visible")api("u_seen",{code:CODE});}
 async function load(){const s=await api("u_state",{code:CODE});
-  if(s.error==="code"){localStorage.removeItem("tqcode");CODE="";show();$("#lerr").textContent="الكود غلط";return;}
+  if(s.error==="code"){localStorage.removeItem("tqtoken");CODE="";show();$("#lerr").textContent="سجّل دخول تاني";return;}
   if(s.error)return;S=s;$("#nm").textContent=s.name;$("#rl").textContent=(s.job||ROLE[s.role]||s.role)+(s.discipline?" · "+s.discipline:"");$("#pushCard").style.display=s.push?"none":"block";
   const ids=s.tasks.filter(x=>x.status==="pending").map(x=>x.id);if(known&&ids.some(i=>!known.includes(i)))beep();known=ids;render();}
 async function acc(id){const r=await api("u_accept",{code:CODE,id});toast(r.ok?"👍 اتسجل":"حصلت مشكلة");load();}
 async function dec(id,reason){if(!confirm("تأكيد: "+reason+"؟"))return;const r=await api("u_decline",{code:CODE,id,reason});toast(r.ok?"اتسجل، اتبلغ المدير":"حصلت مشكلة");load();}
 async function done(id){const note=prompt("اكتب ملاحظة الإنجاز (اختياري)");if(note===null)return;const r=await api("u_done",{code:CODE,id,note});toast(r.ok?"✅ اتسجل":"حصلت مشكلة");beep();load();}
 function show(){$("#login").style.display=CODE?"none":"block";$("#app").style.display=CODE?"block":"none";clearInterval(t);if(CODE){known=null;load();t=setInterval(load,10000);}}
-$("#go").onclick=()=>{CODE=$("#code").value.trim().toLowerCase();if(!CODE)return;localStorage.setItem("tqcode",CODE);show();};
-$("#out").onclick=e=>{e.preventDefault();localStorage.removeItem("tqcode");CODE="";show();};
+$("#go").onclick=async()=>{const u=$("#un").value.trim().toLowerCase(),p=$("#pw").value;if(!u||!p)return;const r=await api("u_login",{username:u,password:p});
+  if(r.ok){CODE=r.token;localStorage.setItem("tqtoken",CODE);$("#pw").value="";$("#lerr").textContent="";show();}else $("#lerr").textContent=r.error==="locked"?"محاولات كتير، جرب بعد ١٠ دقايق":"اسم المستخدم أو كلمة السر غلط";};
+$("#fg").onclick=async e=>{e.preventDefault();const u=($("#un").value.trim()||prompt("اكتب اسم المستخدم")||"").toLowerCase();if(!u)return;await api("u_forgot",{username:u});alert("بلّغنا المدير. هيديك كلمة سر جديدة، ممكن كمان تكلمه مباشرة.");};
+$("#chg").onclick=async e=>{e.preventDefault();const old=prompt("كلمة السر الحالية");if(old===null)return;const un=prompt("اسم المستخدم الجديد (سيبه فاضي لو مش عايز تغيره)",S&&S.username||"");if(un===null)return;const np=prompt("كلمة السر الجديدة (٦ حروف أو أكتر، سيبها فاضية لو مش عايز تغيرها)");if(np===null)return;
+  const r=await api("u_change",{code:CODE,old,username:un,password:np});toast(r.ok?"✅ اتغيرت":r.error==="old"?"كلمة السر الحالية غلط":r.error==="weak"?"كلمة السر قصيرة":r.error==="username"?"اسم المستخدم مش متاح":"حصلت مشكلة");load();};
+$("#out").onclick=e=>{e.preventDefault();localStorage.removeItem("tqtoken");CODE="";show();};
 $("#tOpen").onclick=()=>{tab="open";$("#tOpen").className="on";$("#tDone").className="";render();};
 $("#tDone").onclick=()=>{tab="done";$("#tDone").className="on";$("#tOpen").className="";render();};
 $("#pushBtn").onclick=async()=>{const r=await enablePush(sub=>api("u_sub",{code:CODE,subscription:sub}));

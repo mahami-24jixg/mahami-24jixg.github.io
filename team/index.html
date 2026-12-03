@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Team Quality"></head><body>
 <script src="common.js"></script>
 <div id="login" style="display:none"><div class="brand"><span class="lg"></span><b>Team Quality<small>فريق الجودة</small></b></div>
-<div class="card"><h2>دخول الفريق</h2><p class="small">اكتب اسم المستخدم وكلمة السر اللي مدير الجودة اداهولك.</p><input id="un" placeholder="اسم المستخدم" autocapitalize="none" autocomplete="username" dir="ltr"><input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password" dir="ltr"><button class="big" id="go">دخول</button><div id="lerr" class="warn"></div><p class="small"><a href="#" id="fg" style="color:var(--mu)">نسيت كلمة السر؟</a></p></div></div>
+<div class="card"><h2>دخول الفريق</h2><p class="small">اكتب اسم المستخدم وكلمة السر اللي مدير الجودة اداهولك.</p><input id="un" placeholder="اسم المستخدم" autocapitalize="none" autocomplete="username" dir="ltr"><input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password" dir="ltr"><button class="big" id="go">دخول</button><div id="lerr" class="warn"></div><p class="small"><a href="#" id="fg" style="color:var(--mu)">نسيت كلمة السر؟</a></p><div id="rst" style="display:none"><h2>🔑 استرجاع كلمة السر</h2><input id="rem" type="email" placeholder="إيميلك المسجّل" dir="ltr" autocomplete="email"><button class="big" id="rq">ابعتلي كود على الإيميل</button><div id="rstep2" style="display:none"><input id="rcode" placeholder="الكود اللي جالك" dir="ltr" autocapitalize="none" autocomplete="off"><input id="rnew" type="password" placeholder="كلمة السر الجديدة" dir="ltr" autocomplete="new-password"><button class="big" id="rc">غيّر كلمة السر</button></div><div id="rmsg" class="small"></div></div></div></div>
 <div id="app" style="display:none">
 <div class="brand"><span class="lg"></span><b>Team Quality<small><span id="nm"></span> · <span id="rl"></span></small></b></div>
 <div class="card" id="pushCard"><div id="pushMsg" class="small"></div><button class="big" id="pushBtn">🔔 فعّل الإشعارات</button></div>
@@ -44,7 +44,12 @@ async function done(id){const note=prompt("اكتب ملاحظة الإنجاز 
 function show(){$("#login").style.display=CODE?"none":"block";$("#app").style.display=CODE?"block":"none";clearInterval(t);if(CODE){known=null;load();t=setInterval(load,10000);}}
 $("#go").onclick=async()=>{const u=$("#un").value.trim().toLowerCase(),p=$("#pw").value;if(!u||!p)return;const r=await api("u_login",{username:u,password:p});
   if(r.ok){CODE=r.token;localStorage.setItem("tqtoken",CODE);$("#pw").value="";$("#lerr").textContent="";show();}else $("#lerr").textContent=r.error==="locked"?"محاولات كتير، جرب بعد ١٠ دقايق":"اسم المستخدم أو كلمة السر غلط";};
-$("#fg").onclick=async e=>{e.preventDefault();const u=($("#un").value.trim()||prompt("اكتب اسم المستخدم")||"").toLowerCase();if(!u)return;await api("u_forgot",{username:u});alert("بلّغنا المدير. هيديك كلمة سر جديدة، ممكن كمان تكلمه مباشرة.");};
+$("#fg").onclick=e=>{e.preventDefault();$("#rst").style.display="block";$("#lerr").textContent="";};
+$("#rq").onclick=async()=>{const em=$("#rem").value.trim().toLowerCase();if(!em)return;const r=await api("u_reset_request",{email:em});
+  if(r.enabled){$("#rstep2").style.display="block";$("#rmsg").textContent="لو الإيميل مسجّل عندنا هيوصلك كود خلال دقيقة (شوف الـ Spam كمان).";}
+  else $("#rmsg").textContent="الاسترجاع بالإيميل لسه مش متاح. بلّغنا المدير وهيديك كلمة سر جديدة.";};
+$("#rc").onclick=async()=>{const r=await api("u_reset_confirm",{email:$("#rem").value.trim().toLowerCase(),reset_code:$("#rcode").value.trim(),password:$("#rnew").value});
+  if(r.ok){$("#rst").style.display="none";$("#lerr").textContent="";toast("✅ اتغيرت كلمة السر، سجّل دخول");}else $("#rmsg").textContent=r.error==="weak"?"كلمة السر قصيرة (٦ حروف أو أكتر)":"الكود غلط أو انتهى";};
 $("#chg").onclick=async e=>{e.preventDefault();const old=prompt("كلمة السر الحالية");if(old===null)return;const un=prompt("اسم المستخدم الجديد (سيبه فاضي لو مش عايز تغيره)",S&&S.username||"");if(un===null)return;const np=prompt("كلمة السر الجديدة (٦ حروف أو أكتر، سيبها فاضية لو مش عايز تغيرها)");if(np===null)return;
   const r=await api("u_change",{code:CODE,old,username:un,password:np});toast(r.ok?"✅ اتغيرت":r.error==="old"?"كلمة السر الحالية غلط":r.error==="weak"?"كلمة السر قصيرة":r.error==="username"?"اسم المستخدم مش متاح":"حصلت مشكلة");load();};
 $("#out").onclick=e=>{e.preventDefault();localStorage.removeItem("tqtoken");CODE="";show();};

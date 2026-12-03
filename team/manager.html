@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Team Quality</title><link rel="manifest" href="manager.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#070b1a">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TQ Manager"></head><body>
+<script src="common.js"></script>
+<div id="login" style="display:none"><div class="brand"><span class="lg"></span><b>Team Quality<small>لوحة مدير الجودة</small></b></div>
+<div class="card"><input id="pin" type="password" placeholder="كلمة السر" dir="ltr"><button class="big" id="go">دخول</button><div id="lerr" class="warn"></div></div></div>
+<div id="app" style="display:none">
+<div class="brand"><span class="lg"></span><b>Team Quality<small>لوحة مدير الجودة</small></b></div>
+<div class="card" id="pushCard"><div id="pushMsg" class="small">فعّل الإشعارات عشان يوصلك تنبيه لما حد يقبل أو يخلص مهمة.</div><button class="big" id="pushBtn">🔔 فعّل إشعاراتي</button></div>
+<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><div id="ring" style="flex:0 0 112px"></div><div class="kpis" style="flex:1"><div class="kpi teal"><b id="kOpen">0</b><span>مفتوحة الآن</span></div><div class="kpi red"><b id="kOver">0</b><span>متأخرة</span></div><div class="kpi gold"><b id="kUrg">0</b><span>عاجلة مفتوحة</span></div><div class="kpi vio"><b id="kDec">0</b><span>محتاجة قرارك</span></div></div></div></div>
+<div class="card"><h2>حمل الفريق</h2><div id="load"></div></div>
+<div class="card"><h2>➕ مهمة جديدة</h2><input id="tt" placeholder="عنوان المهمة"><textarea id="td" rows="3" placeholder="التفاصيل (اختياري)"></textarea>
+<div class="seg" id="seg"><button data-p="urgent">🔴 عاجل</button><button data-p="high">🟠 مهم</button><button data-p="normal" class="on">🔵 عادي</button><button data-p="low">⚪ منخفض</button></div>
+<input id="ta" placeholder="التخصص / المنطقة (مثال: Civil - Area 3)"><div class="small">تاريخ الاستحقاق</div><input id="tdue" type="date"><select id="tas"></select><button class="big" id="tsend">إرسال المهمة</button></div>
+<div class="card"><h2>المهام</h2><input id="q" placeholder="بحث..."><div class="tabs" id="flt"><button data-f="all" class="on">الكل</button><button data-f="attn">محتاجة قرار</button><button data-f="open">مفتوحة</button><button data-f="done">خلصت</button></div><div id="tasks"></div></div>
+<div class="card"><h2>👥 الفريق</h2><div id="members"></div><div style="margin-top:10px"><input id="mn" placeholder="الاسم"><select id="mr"><option value="engineer">مهندس</option><option value="dc">DC (مراقب وثائق)</option></select><input id="md" placeholder="التخصص (اختياري)"><input id="mp" type="tel" placeholder="رقم الموبايل (مع كود الدولة لو مش سعودي/مصري)" dir="ltr"><button class="big" id="madd">إضافة عضو</button><p class="small">كل عضو ليه كود. ابعتله الكود + رابط الفريق.</p></div></div>
+<p class="small" style="text-align:center"><a href="#" id="out" style="color:var(--mu)">خروج</a></p></div>
+<script>
+document.querySelectorAll(".lg").forEach(e=>e.innerHTML=LOGO);
+let PIN=localStorage.getItem("tqpin")||"",S=null,tm=null,pri="normal",flt="all",known=null;
+function wa(p){let n=String(p||"").replace(/[^0-9]/g,"");const s=String(p).trim();if(s.startsWith("00"))n=n.slice(2);else if(!s.startsWith("+")){if(/^05\d{8}$/.test(n))n="966"+n.slice(1);else if(/^01\d{9}$/.test(n))n="20"+n.slice(1);else if(/^5\d{8}$/.test(n))n="966"+n;}return n;}
+function ring(done,total){const pc=total?Math.round(done*100/total):0,r=44,c=2*Math.PI*r;
+  return `<svg viewBox="0 0 112 112" width="112" height="112"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><circle cx="56" cy="56" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="10"/><circle cx="56" cy="56" r="${r}" fill="none" stroke="url(#rg)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c*pc/100} ${c}" transform="rotate(-90 56 56)"/><text x="56" y="62" text-anchor="middle" fill="#fff" font-size="24" font-weight="700">${pc}%</text><text x="56" y="80" text-anchor="middle" fill="#8e9ac0" font-size="9">${tr("نسبة الإنجاز")}</text></svg>`;}
+function overdue(x){return x.due&&x.due<today()&&x.status!=="done"&&x.status!=="declined";}
+async function load(){
+  const s=await api("m_state",{pin:PIN});
+  if(s.error==="pin"){localStorage.removeItem("tqpin");PIN="";show();$("#lerr").textContent="كلمة السر غلط";return;}
+  if(s.error)return;S=s;const ts=s.tasks,mb=Object.fromEntries(s.members.map(m=>[m.id,m]));
+  const openT=ts.filter(x=>x.status==="pending"),doneT=ts.filter(x=>x.status==="done"),decT=ts.filter(x=>x.status==="declined");
+  $("#ring").innerHTML=ring(doneT.length,ts.length);$("#kOpen").textContent=openT.length;$("#kOver").textContent=ts.filter(overdue).length;$("#kUrg").textContent=openT.filter(x=>x.priority==="urgent").length;$("#kDec").textContent=decT.length;
+  $("#load").innerHTML=s.members.map(m=>{const mine=ts.filter(x=>x.assignee===m.id),o=mine.filter(x=>x.status==="pending").length,d=mine.filter(x=>x.status==="done").length,tot=Math.max(1,o+d);
+    return `<div style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><span><b>${esc(m.name)}</b> <span class="chip">${esc(ROLE[m.role]||m.role)}${m.discipline?" · "+esc(m.discipline):""}</span></span><span class="small">${o} مفتوحة · ${d} خلصت</span></div><div class="bar"><i style="width:${d*100/tot}%;background:linear-gradient(90deg,#10b981,#14b8a6)"></i><i style="width:${o*100/tot}%;background:linear-gradient(90deg,#8b5cf6,#38bdf8)"></i></div></div>`;}).join("")||'<div class="small">مفيش أعضاء.</div>';
+  const cur=$("#tas").value;$("#tas").innerHTML='<option value="">اختار المسؤول</option>'+s.members.map(m=>`<option value="${m.id}">${esc(m.name)} — ${esc(ROLE[m.role]||m.role)}</option>`).join("");$("#tas").value=cur;
+  const q=$("#q").value.trim().toLowerCase();
+  let list=ts.filter(x=>flt==="all"||(flt==="attn"&&(x.status==="declined"||(x.status==="pending"&&!x.received_at&&false)||overdue(x)))||(flt==="open"&&x.status==="pending")||(flt==="done"&&x.status==="done"));
+  if(q)list=list.filter(x=>(x.title+" "+x.area+" "+((mb[x.assignee]||{}).name||"")).toLowerCase().includes(q));
+  $("#tasks").innerHTML=list.map(x=>{const pr=x.priority||"normal";
+    const re=x.status==="done"?"":`<select onchange="reas(${x.id},this)" style="margin:6px 0 0"><option value="">↪ حوّلها لـ...</option>${s.members.filter(m=>m.id!==x.assignee).map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select>`;
+    return `<div class="task p-${pr} ${x.status==="done"?"done":""}"><div class="row" style="justify-content:space-between"><span class="badge ${pr}">${PRIO[pr]}</span>${x.due?`<span class="chip ${overdue(x)?"bad":""}">${overdue(x)?"📅 متأخرة · ":"📅 "}${fmtD(x.due)}</span>`:""}</div>
+    <h3>${esc(x.title)}</h3>${x.area?`<span class="chip">${esc(x.area)}</span> `:""}<div class="small">المسؤول: ${esc((mb[x.assignee]||{}).name||"—")}</div>${x.details?`<div class="det">${esc(x.details)}</div>`:""}
+    <div class="${x.status==="done"?"ok":x.status==="declined"?"warn":"small"}">${esc(ticks(x))}</div>${x.done_note?`<div class="small">${esc(tr("ملاحظة الإنجاز: ")+x.done_note)}</div>`:""}
+    <div class="row">${re}${x.status==="done"?"":`<button class="s" style="margin-top:6px" onclick="rem(${x.id})">⏰ تذكير</button>`}<button class="r s" style="margin-top:6px" onclick="delT(${x.id})">حذف</button></div></div>`;}).join("")||'<div class="small">مفيش مهام.</div>';
+  $("#members").innerHTML=s.members.map(m=>`<div class="row" style="border-top:1px solid var(--bd);padding:8px 0"><div style="flex:1"><b>${esc(m.name)}</b> <span class="chip">${esc(ROLE[m.role]||m.role)}${m.discipline?" · "+esc(m.discipline):""}</span> ${m.push?'<span class="ok">🔔</span>':'<span class="warn small">بدون إشعارات</span>'}<div class="small">الكود: <b dir="ltr">${m.code}</b> · آخر ظهور: ${m.last_seen?fmt(m.last_seen):"لسه"}${m.phone?` · <a href="https://wa.me/${wa(m.phone)}" target="_blank" rel="noopener" style="color:#5eead4">واتساب</a>`:""}</div></div><button class="r s" onclick="delM('${m.id}')">حذف</button></div>`).join("")||'<div class="small">مفيش أعضاء.</div>';
+  const dn=doneT.map(x=>x.id);if(known&&dn.some(i=>!known.includes(i)))beep();known=dn;
+}
+async function reas(id,el){const v=el.value;if(!v)return;if(!confirm("تحويل المهمة بتفاصيلها للشخص ده؟")){el.value="";return;}const r=await api("m_reassign",{pin:PIN,id,assignee:v});toast(r.ok?"اتحولت ✅":"حصلت مشكلة");load();}
+async function rem(id){const r=await api("m_remind",{pin:PIN,id});toast(r.ok?(r.pushed?"اتبعت التذكير ✅":"التذكير اتسجل (مفيش إشعارات عنده)"):"حصلت مشكلة");}
+async function delT(id){if(confirm("حذف المهمة؟")){await api("m_del_task",{pin:PIN,id});load();}}
+async function delM(id){if(confirm("حذف العضو؟")){await api("m_del_member",{pin:PIN,id});load();}}
+function show(){$("#login").style.display=PIN?"none":"block";$("#app").style.display=PIN?"block":"none";clearInterval(tm);if(PIN){load();tm=setInterval(load,10000);}}
+$("#go").onclick=()=>{PIN=$("#pin").value.trim();if(PIN){localStorage.setItem("tqpin",PIN);show();}};
+$("#out").onclick=e=>{e.preventDefault();localStorage.removeItem("tqpin");PIN="";show();};
+document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{pri=b.dataset.p;document.querySelectorAll("#seg button").forEach(x=>x.classList.toggle("on",x===b));});
+document.querySelectorAll("#flt button").forEach(b=>b.onclick=()=>{flt=b.dataset.f;document.querySelectorAll("#flt button").forEach(x=>x.classList.toggle("on",x===b));load();});
+$("#q").oninput=()=>load();
+$("#tsend").onclick=async()=>{const title=$("#tt").value.trim(),assignee=$("#tas").value;if(!title){toast("أدخل عنوان");return;}if(!assignee){toast("اختار المسؤول الأول");return;}
+  const r=await api("m_task",{pin:PIN,title,details:$("#td").value,priority:pri,due:$("#tdue").value,area:$("#ta").value,assignee});
+  if(r.ok){toast("اتبعتت ✅");["#tt","#td","#ta","#tdue"].forEach(x=>$(x).value="");load();}else toast("حصلت مشكلة");};
+$("#madd").onclick=async()=>{const name=$("#mn").value.trim();if(!name)return;const r=await api("m_add_member",{pin:PIN,name,role:$("#mr").value,discipline:$("#md").value,phone:$("#mp").value});
+  if(r.ok){toast("الكود: "+r.member.code);["#mn","#md","#mp"].forEach(x=>$(x).value="");load();}};
+$("#pushBtn").onclick=async()=>{const r=await enablePush(sub=>api("m_sub",{pin:PIN,subscription:sub}));
+  if(r.ok){toast("تم ✅");$("#pushCard").style.display="none";}else $("#pushMsg").textContent={ios:"على الايفون: أضف الصفحة للشاشة الرئيسية وافتحها من الأيقونة وبعدين فعّل.",unsupported:"المتصفح مش بيدعم الإشعارات.",denied:"الإشعارات متمنوعة من الإعدادات.",server:"حصلت مشكلة."}[r.err]||"";};
+show();
+</script></body></html>

@@ -84,7 +84,7 @@ $("#madd").onclick=async()=>{const name=$("#mn").value.trim();if(!name)return;co
   if(r.ok){toast("الكود: "+r.member.code);["#mn","#mj","#md","#mp","#mw","#me"].forEach(x=>$(x).value="");load();}};
 $("#pushBtn").onclick=async()=>{const r=await enablePush(sub=>api("m_sub",{pin:PIN,subscription:sub}));
   if(r.ok){toast("تم ✅");$("#pushCard").style.display="none";}else $("#pushMsg").textContent={ios:"على الايفون: أضف الصفحة للشاشة الرئيسية وافتحها من الأيقونة وبعدين فعّل.",unsupported:"المتصفح مش بيدعم الإشعارات.",denied:"الإشعارات متمنوعة من الإعدادات.",server:"حصلت مشكلة."}[r.err]||"";};
-async function setLoad(){const r=await api("m_settings",{pin:PIN});if(r.error)return;$("#setSt").textContent=(r.teams?"👥 Teams مربوط":"👥 Teams مش مربوط")+" · "+(r.email?"📧 الإيميل شغال":"📧 الإيميل لسه مش متفعّل");}
+async function setLoad(){const r=await api("m_settings",{pin:PIN});if(r.error)return;$("#setSt").innerHTML="<div>"+(r.teams?"👥 Teams مربوط":"👥 Teams مش مربوط")+"</div><div>"+(r.email?"📧 الإيميل شغال":"📧 الإيميل مش متفعّل")+"</div>";}
 $("#tmsave").onclick=async()=>{const u=$("#tmu").value.trim();if(!u)return;const r=await api("m_set_teams",{pin:PIN,url:u,test:1});if(r.ok){toast(r.test==="sent"?"اتربط وجربنا ✅":"اتحفظ بس التجربة فشلت");$("#tmu").value="";}else toast("الرابط غير صالح");setLoad();};
 $("#tmoff").onclick=async()=>{await api("m_set_teams",{pin:PIN,url:""});toast("اتفصل");setLoad();};
 setLoad();

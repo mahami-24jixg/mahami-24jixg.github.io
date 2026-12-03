@@ -256,6 +256,7 @@
       <div class="row" id="drvRow">
         <select id="fDriver" style="display:none"></select>
         <button class="btn ghost" type="button" id="drvLink" onclick="drvConnect()" style="font-size:13px">🚚 ربط بالسواقين</button>
+        <button class="btn ghost" type="button" id="tqLink" onclick="tqConnect()" style="font-size:13px">👥 ربط Team Quality</button>
       </div>
       <div id="drvStatus" style="font-size:13px;opacity:.85"></div>
       <div class="row">
@@ -548,28 +549,47 @@ function cancelEdit(){
   document.getElementById("fCancel").classList.add("hidden");
 }
 
-/* ===== driver link (optional, separate system) ===== */
+/* ===== driver + Team Quality link (optional, separate systems) ===== */
 const DAPI="https://onmkxuulunsurfljuzgb.supabase.co/functions/v1/drivers/";
+const TAPI="https://onmkxuulunsurfljuzgb.supabase.co/functions/v1/teamq/";
 function drvSay(m){const e=document.getElementById("drvStatus");if(e)e.textContent=m;}
 async function drvCall(a,b){const r=await fetch(DAPI+a,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});return r.json();}
+async function tqCall(a,b){const r=await fetch(TAPI+a,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});return r.json();}
+const hx=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 async function drvLoad(){
-  const pin=localStorage.getItem("mahami_drvpin");if(!pin)return;
-  const sel=document.getElementById("fDriver"),btn=document.getElementById("drvLink");
+  const pin=localStorage.getItem("mahami_drvpin"),tpin=localStorage.getItem("mahami_tqpin");
+  const sel=document.getElementById("fDriver"),btn=document.getElementById("drvLink"),btn2=document.getElementById("tqLink");
+  if(!pin&&!tpin)return;
+  const cur=sel.value;let html='<option value="">🚚 بدون إسناد</option>',any=false;
   try{
-    const s=await drvCall("a_state",{pin});
-    if(s.error==="pin"){localStorage.removeItem("mahami_drvpin");drvSay("كلمة سر السواقين غلط");return;}
-    if(!s.drivers)return;
-    const cur=sel.value;
-    sel.innerHTML='<option value="">🚚 بدون سواق</option>'+s.drivers.map(d=>'<option value="'+d.id+'">🚚 '+d.name.replace(/</g,"&lt;")+(d.phone?" · "+d.phone.replace(/</g,"&lt;"):"")+'</option>').join("");
-    sel.value=cur;sel.style.display="";btn.style.display="none";
+    if(pin){const s=await drvCall("a_state",{pin});
+      if(s.error==="pin"){localStorage.removeItem("mahami_drvpin");drvSay("كلمة سر السواقين غلط");}
+      else if(s.drivers){any=true;btn.style.display="none";html+='<optgroup label="🚚 سواقين">'+s.drivers.map(d=>'<option value="'+d.id+'">🚚 '+hx(d.name)+(d.phone?" · "+hx(d.phone):"")+'</option>').join("")+'</optgroup>';}}
+    if(tpin){const s=await tqCall("m_state",{pin:tpin});
+      if(s.error==="pin"){localStorage.removeItem("mahami_tqpin");drvSay("كلمة سر Team Quality غلط");}
+      else if(s.members){any=true;btn2.style.display="none";
+        const teams={};s.members.forEach(x=>{if(x.discipline)teams[x.discipline]=(teams[x.discipline]||0)+1;});
+        if(Object.keys(teams).length)html+='<optgroup label="👥 Team Quality · فرق">'+Object.keys(teams).map(k=>'<option value="tqteam:'+hx(k)+'">👥 '+hx(k)+' ('+teams[k]+')</option>').join("")+'</optgroup>';
+        html+='<optgroup label="👤 Team Quality · أفراد">'+s.members.map(x=>'<option value="tq:'+x.id+'">👤 '+hx(x.name)+(x.job?" — "+hx(x.job):"")+'</option>').join("")+'</optgroup>';}}
   }catch(e){}
+  if(any){sel.innerHTML=html;sel.value=cur;sel.style.display="";}
 }
-function drvConnect(){
-  const pin=prompt("اكتب كلمة سر إدارة السواقين");if(!pin)return;
-  localStorage.setItem("mahami_drvpin",pin.trim());drvLoad();drvAdminPush();
-}
+function drvConnect(){const pin=prompt("اكتب كلمة سر إدارة السواقين");if(!pin)return;localStorage.setItem("mahami_drvpin",pin.trim());drvLoad();drvAdminPush();}
+function tqConnect(){const pin=prompt("اكتب كلمة سر مدير Team Quality");if(!pin)return;localStorage.setItem("mahami_tqpin",pin.trim());drvLoad();drvAdminPush();}
+const isTq=v=>typeof v==="string"&&(v.startsWith("tq:")||v.startsWith("tqteam:"));
 async function drvSend(x){
   const id=x.driver;if(!id)return;
+  if(isTq(id)){
+    const pin=localStorage.getItem("mahami_tqpin");if(!pin)return;
+    drvSay("بيتبعت...");
+    try{
+      const body={pin,title:x.name,details:x.notes||"",priority:x.imp?"high":"normal",due:x.date||"",ref:x.id};
+      if(id.startsWith("tqteam:"))body.team=id.slice(7);else body.assignees=[id.slice(3)];
+      const r=await tqCall("m_task",body);
+      drvSay(r.ok?"✅ اتبعتت ("+r.count+")"+(r.pushed?" · وجالهم إشعار":""):"❌ ماتبعتتش، جرب تاني");
+    }catch(e){drvSay("❌ ماتبعتتش (النت؟)");}
+    return;
+  }
   const pin=localStorage.getItem("mahami_drvpin");if(!pin)return;
   let note=x.notes||"";
   if(x.date||x.time)note+=(note?"\n":"")+"🗓 "+(x.date||"")+(x.time?" "+x.time:"");
@@ -581,27 +601,35 @@ async function drvSend(x){
   }catch(e){drvSay("❌ ماتبعتتش للسواق (النت؟)");}
 }
 async function drvSyncDone(){
-  const pin=localStorage.getItem("mahami_drvpin");if(!pin)return;
-  const refs=tasks.filter(x=>x.driver&&!x.done).map(x=>x.id);if(!refs.length)return;
+  const ft=t=>new Date(t).toLocaleString("ar-EG",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"});
+  const pin=localStorage.getItem("mahami_drvpin"),tpin=localStorage.getItem("mahami_tqpin");let ch=false;
+  const open=tasks.filter(x=>x.driver&&!x.done);
+  const refs=open.filter(x=>!isTq(x.driver)).map(x=>x.id),trefs=open.filter(x=>isTq(x.driver)).map(x=>x.id);
   try{
-    const r=await drvCall("a_refs",{pin,refs});let ch=false;
-    const ft=t=>new Date(t).toLocaleString("ar-EG",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"});
-    for(const it of (r.items||[])){const x=tasks.find(y=>y.id===it.ref);if(!x||x.done)continue;
-      let st;
-      if(it.status==="delivered"){x.done=true;x.doneBy=it.driver;ch=true;x.drvStat="";
-        x.notes=(x.notes?x.notes+"\n":"")+"✅ خلصه السواق: "+it.driver+" ("+ft(it.delivered_at)+")";continue;}
-      if(it.status==="declined")st="❌ "+it.driver+" اعتذر"+(it.decline_reason?" ("+it.decline_reason+")":"")+" · حوّلها من صفحة الإدارة";
-      else st="🚚 "+it.driver+": "+(it.accepted_at?"👍 قبلها":it.seen_at?"👁 شافها":it.received_at?"✔ وصلت":"⏳ لسه ما وصلتش");
-      if(x.drvStat!==st){x.drvStat=st;ch=true;}}
+    if(pin&&refs.length){const r=await drvCall("a_refs",{pin,refs});
+      for(const it of (r.items||[])){const x=tasks.find(y=>y.id===it.ref);if(!x||x.done)continue;let st;
+        if(it.status==="delivered"){x.done=true;x.doneBy=it.driver;ch=true;x.drvStat="";x.notes=(x.notes?x.notes+"\n":"")+"✅ خلصه السواق: "+it.driver+" ("+ft(it.delivered_at)+")";continue;}
+        if(it.status==="declined")st="❌ "+it.driver+" اعتذر"+(it.decline_reason?" ("+it.decline_reason+")":"")+" · حوّلها من صفحة الإدارة";
+        else st="🚚 "+it.driver+": "+(it.accepted_at?"👍 قبلها":it.seen_at?"👁 شافها":it.received_at?"✔ وصلت":"⏳ لسه ما وصلتش");
+        if(x.drvStat!==st){x.drvStat=st;ch=true;}}}
+    if(tpin&&trefs.length){const r=await tqCall("m_refs",{pin:tpin,refs:trefs});
+      const by={};for(const it of (r.items||[]))(by[it.ref]=by[it.ref]||[]).push(it);
+      for(const ref in by){const x=tasks.find(y=>y.id===ref);if(!x||x.done)continue;const its=by[ref];
+        const doneAll=its.every(i=>i.status==="done");
+        if(doneAll){x.done=true;ch=true;x.drvStat="";x.notes=(x.notes?x.notes+"\n":"")+"✅ خلصها: "+its.map(i=>i.who+(i.done_note?" ("+i.done_note+")":"")).join("، ");continue;}
+        const st="👥 "+its.map(i=>i.who+": "+(i.status==="done"?"✅ خلصها":i.status==="declined"?"❌ اعتذر"+(i.decline_reason?" ("+i.decline_reason+")":""):i.accepted_at?"👍 قبلها":i.seen_at?"👁 شافها":i.received_at?"✔ وصلت":"⏳ لسه")).join(" | ");
+        if(x.drvStat!==st){x.drvStat=st;ch=true;}}}
     if(ch){save();render();}
   }catch(e){}
 }
 async function drvAdminPush(){
   try{
-    const pin=localStorage.getItem("mahami_drvpin");if(!pin||!("serviceWorker"in navigator))return;
+    if(!("serviceWorker"in navigator))return;
     const reg=await navigator.serviceWorker.getRegistration();if(!reg)return;
     const sub=await reg.pushManager.getSubscription();if(!sub)return;
-    await drvCall("a_sub",{pin,subscription:sub.toJSON()});
+    const pin=localStorage.getItem("mahami_drvpin"),tpin=localStorage.getItem("mahami_tqpin");
+    if(pin)await drvCall("a_sub",{pin,subscription:sub.toJSON()});
+    if(tpin)await tqCall("m_sub",{pin:tpin,subscription:sub.toJSON()});
   }catch(e){}
 }
 setInterval(drvSyncDone,20000);

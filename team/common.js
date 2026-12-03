@@ -57,7 +57,7 @@ const PRIO={urgent:"🔴 عاجل",high:"🟠 عالي",normal:"🔵 متوسط"
 const ROLE={engineer:"مهندس",dc:"DC (مراقب وثائق)",qa:"QA (ضمان الجودة)"};
 function ticks(t){return[t.received_at?"✔ وصلت":"",t.seen_at?"👁 شافها":"",t.accepted_at?"👍 قبلها":"",t.status==="declined"?"❌ اعتذر"+(t.decline_reason?" ("+t.decline_reason+")":""):"",t.status==="done"?"✅ خلصها "+fmt(t.done_at):""].filter(Boolean).join(" · ")||"⏳ لسه ما وصلتش";}
 /* ===== i18n ===== */
-const EN={
+const EN={"قنوات التنبيه":"Notify via","🔔 السيستم":"\ud83d\udd14 In-system","📧 إيميل":"\ud83d\udce7 Email","💬 واتساب":"\ud83d\udcac WhatsApp","رقم الواتساب (لو مختلف عن الموبايل)":"WhatsApp number (if different from mobile)","الإيميل":"Email",
 "Team Quality":"Team Quality","فريق الجودة":"Quality Team",
 "دخول":"Log in","الكود":"Code","كلمة السر":"Password","الكود غلط":"Wrong code","كلمة السر غلط":"Wrong password","خروج":"Log out","حذف":"Delete","إرسال":"Send","حصلت مشكلة":"Something went wrong","تم ✅":"Done ✅",
 "🔴 عاجل":"🔴 Urgent","🟠 عالي":"🟠 High","🔵 متوسط":"🔵 Medium","⚪ منخفض":"⚪ Low","عاجل":"Urgent","عالي":"High","متوسط":"Medium","منخفض":"Low","QA (ضمان الجودة)":"QA (Quality Assurance)","👥 الفرق":"👥 Teams","👤 الأفراد":"👤 People","اختار الجهة":"Choose recipients","📢 تعليمات للفريق":"📢 Team instructions","اكتب التعليمات...":"Write the instructions...","📢 أرسل تعليمات":"📢 Send instructions","اتبعتت ✅ للجميع":"Sent ✅","المسمى الوظيفي (مثال: Civil QC Engineer)":"Job title (e.g. Civil QC Engineer)","الفريق / التخصص (مثال: Electrical)":"Team / discipline (e.g. Electrical)","الأولوية":"Priority","الترتيب: الأولوية":"Sort: priority","الترتيب: الاستحقاق":"Sort: due date","الترتيب: الأحدث":"Sort: newest","📢 التعليمات":"📢 Instructions","✔ تم الاستلام":"✔ Received","✔ استلمت":"✔ Received","مفيش تعليمات لسه.":"No instructions yet.","للكل":"To all","اختار الجهة الأول":"Choose recipients first","اتسجلت ✅":"Saved ✅",
@@ -75,6 +75,7 @@ const EN={
 "حذف العضو؟":"Delete the member?","حذف المهمة؟":"Delete the task?","تحويل المهمة بتفاصيلها للشخص ده؟":"Reassign the task with its details to this person?","اتبعتت ✅":"Sent ✅","اتحولت ✅":"Reassigned ✅","اتبعت التذكير ✅":"Reminder sent ✅","التذكير اتسجل (مفيش إشعارات عنده)":"Reminder saved (he has no notifications)",
 "✔ وصلت":"✔ Delivered","👁 شافها":"👁 Seen","👍 قبلها":"👍 Accepted","مخصوص":"Targeted","⏳ لسه ما وصلتش":"⏳ Not delivered yet","أدخل عنوان":"Enter a title","⏳ مستنية رد":"⏳ Awaiting reply","لسه":"never","اختار":"Choose"};
 const RULES=[
+[/^💬 ابعت لـ (.*)$/,m=>"💬 Send to "+m[1]],[/^📧 إيميل اتبعت \((\d+)\)$/,m=>"📧 Email sent ("+m[1]+")"],[/^⚠️ مفيش إيميل مسجّل \((\d+)\)$/,m=>"⚠️ No email on file ("+m[1]+")"],[/^⚠️ الإيميل مش متاح دلوقتي \((\d+)\)$/,m=>"⚠️ Email unavailable right now ("+m[1]+")"],[/^مفيش رقم واتساب: (.*)$/,m=>"No WhatsApp number: "+m[1]],
 [/^استلم (\d+) من (\d+)$/,m=>"Received "+m[1]+" of "+m[2]],
 [/^✅ خلصها (.*)$/,m=>"✅ Finished "+m[1]],[/^❌ اعتذر(?: \((.*)\))?$/,m=>"❌ Declined"+(m[1]?" ("+tr(m[1])+")":"")],
 [/^✅ خلصت (.*)$/,m=>"✅ Done "+m[1]],[/^❌ اعتذرت(?: \((.*)\))?$/,m=>"❌ Declined"+(m[1]?" ("+tr(m[1])+")":"")],

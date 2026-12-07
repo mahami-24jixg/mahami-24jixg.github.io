@@ -1,17 +1,21 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>إدارة السواقين</title><link rel="manifest" href="admin.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0f172a">
+<title>إدارة السواقين</title><link rel="manifest" href="admin.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#080c1c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="إدارة"></head><body>
 <div id="login" style="display:none"><h1>🧭 إدارة السواقين</h1><div class="card"><input id="pin" type="password" placeholder="كلمة السر" dir="ltr"><button class="big" id="go">دخول</button><div id="lerr" class="warn"></div></div></div>
 <div id="app" style="display:none"><h1>🧭 إدارة السواقين</h1>
+<div class="tabs"><button id="tb1" class="on">🏠 الرئيسية</button><button id="tb2">📊 إحصائيات</button></div>
+<div id="pgStats" style="display:none"><div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">📊 إحصائيات السواقين</h2><select id="per" style="width:auto;margin:0"><option value="0">كل الفترة</option><option value="30">آخر 30 يوم</option><option value="7">آخر 7 أيام</option></select></div></div><div id="kpis" class="kpis"></div><div id="boards"></div></div>
+<div id="pgMain">
 <div class="card" id="pushCard"><div id="pushMsg" class="small">فعّل الإشعارات عشان يجيلك تنبيه لما سواق يسلم طلب.</div><button class="g big" id="pushBtn">🔔 فعّل إشعاراتي</button></div>
 <div class="card"><h2>📢 ابعت تعليمات</h2><textarea id="txt" rows="3" placeholder="اكتب التعليمات..."></textarea>
 <div class="small">لمين؟ (سيبها فاضية = الكل)</div><div id="targets" class="row" style="margin:6px 0 10px"></div><button class="big" id="send">إرسال</button></div>
 <div class="card"><h2>📋 التعليمات المرسلة</h2><div id="msgs"></div></div>
 <div class="card"><h2>📦 طلب / مشوار جديد</h2><input id="otitle" placeholder="اسم الطلب (مثال: تسليم مواسير للموقع 3)"><input id="onote" placeholder="ملاحظة (اختياري)">
-<select id="odrv"><option value="">أي سواق</option></select><input id="ocode" placeholder="كود/باركود الطلب (فاضي = يتولد تلقائي)" dir="ltr"><button class="big" id="oadd">إضافة الطلب</button></div>
+<select id="odrv"><option value="">أي سواق</option></select><input id="ocode" placeholder="كود/باركود الطلب (فاضي = يتولد تلقائي)" dir="ltr"><input id="okm" type="number" min="0" step="0.1" placeholder="المسافة بالكيلو (اختياري)" dir="ltr"><button class="big" id="oadd">إضافة الطلب</button></div>
 <div class="card"><h2>الطلبات</h2><div id="orders"></div></div>
-<div class="card"><h2>👷 السواقين</h2><div id="drivers"></div><input id="dname" placeholder="اسم السواق"><input id="dphone" type="tel" placeholder="رقم الموبايل (مع كود الدولة لو مش سعودي/مصري)" dir="ltr"><button class="big" id="dadd">إضافة سواق</button>
+<div class="card"><h2>👷 السواقين</h2><div id="drivers"></div><input id="dname" placeholder="اسم السواق"><input id="dplate" placeholder="رقم لوحة السيارة (مثال: أ ب ج 1234)" dir="ltr"><input id="dphone" type="tel" placeholder="رقم الموبايل (مع كود الدولة لو مش سعودي/مصري)" dir="ltr"><button class="big" id="dadd">إضافة سواق</button>
 <p class="small">كل سواق ليه كود. ابعتله الكود + رابط التطبيق، يفتحه ويدخل الكود.</p></div>
+</div>
 <p class="small" style="text-align:center"><a href="#" id="out" style="color:#94a3b8">خروج</a></p></div>
 <script src="common.js"></script><script>
 let PIN=localStorage.getItem("apin")||"",S=null,t=null,known=null;
@@ -21,20 +25,49 @@ async function load(){
   if(s.error==="pin"){localStorage.removeItem("apin");PIN="";show();$("#lerr").textContent="كلمة السر غلط";return;}
   if(s.error)return;S=s;
   const keep=sel();
-  const dn=Object.fromEntries(s.drivers.map(d=>[d.id,d.name]));
+  const dn=Object.fromEntries(s.drivers.map(d=>[d.id,d.name]));const pl=Object.fromEntries(s.drivers.map(d=>[d.id,d.plate]));
   if(!document.activeElement||document.activeElement.type!=="checkbox")
-  $("#targets").innerHTML=s.drivers.map(d=>`<label class="chip"><input type="checkbox" value="${d.id}" style="width:auto;margin:0 0 0 6px" ${keep.includes(d.id)?"checked":""}>${esc(d.name)}</label>`).join("")||'<span class="small">ضيف سواقين الأول</span>';
-  const cur=$("#odrv").value;$("#odrv").innerHTML='<option value="">أي سواق</option>'+s.drivers.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join("");$("#odrv").value=cur;
-  $("#drivers").innerHTML=s.drivers.map(d=>`<div class="item row"><div style="flex:1"><b>${esc(d.name)}</b>${d.phone?` <a href="tel:${esc(d.phone)}" dir="ltr" style="color:#93c5fd">📞 ${esc(d.phone)}</a> <a href="https://wa.me/${wa(d.phone)}" target="_blank" rel="noopener" style="background:#16a34a;color:#fff;border-radius:8px;padding:3px 10px;text-decoration:none;font-size:14px">واتساب</a>`:""} ${d.push?'<span class="ok">🔔</span>':'<span class="warn small">بدون إشعارات</span>'}<div class="small">الكود: <b dir="ltr">${d.code}</b> · آخر ظهور: ${d.last_seen?fmt(d.last_seen):"لسه"}</div></div><button class="r s" onclick="delD('${d.id}')">حذف</button></div>`).join("")||'<div class="small">مفيش سواقين.</div>';
+  $("#targets").innerHTML=s.drivers.map(d=>`<label class="chip"><input type="checkbox" value="${d.id}" style="width:auto;margin:0 0 0 6px" ${keep.includes(d.id)?"checked":""}>${esc(d.name)}${d.plate?" · "+esc(d.plate):""}</label>`).join("")||'<span class="small">ضيف سواقين الأول</span>';
+  const cur=$("#odrv").value;$("#odrv").innerHTML='<option value="">أي سواق</option>'+s.drivers.map(d=>`<option value="${d.id}">${esc(d.name)}${d.plate?" · "+esc(d.plate):""}</option>`).join("");$("#odrv").value=cur;
+  $("#drivers").innerHTML=s.drivers.map(d=>`<div class="item row"><div style="flex:1"><b>${esc(d.name)}</b> ${d.plate?`<span class="plate">${esc(d.plate)}</span>`:`<a href="#" class="small" onclick="setP('${d.id}');return false" style="color:#93c5fd">+ لوحة</a>`}${d.phone?` <a href="tel:${esc(d.phone)}" dir="ltr" style="color:#93c5fd">📞 ${esc(d.phone)}</a> <a href="https://wa.me/${wa(d.phone)}" target="_blank" rel="noopener" style="background:#16a34a;color:#fff;border-radius:8px;padding:3px 10px;text-decoration:none;font-size:14px">واتساب</a>`:""} ${d.push?'<span class="ok">🔔</span>':'<span class="warn small">بدون إشعارات</span>'}<div class="small">الكود: <b dir="ltr">${d.code}</b> · آخر ظهور: ${d.last_seen?fmt(d.last_seen):"لسه"}</div></div><button class="r s" onclick="delD('${d.id}')">حذف</button></div>`).join("")||'<div class="small">مفيش سواقين.</div>';
   $("#msgs").innerHTML=s.msgs.map(m=>{const tg=m.targets||s.drivers.map(d=>d.id);const got=s.acks.filter(a=>a.msg_id===m.id).map(a=>a.driver_id);
     const miss=tg.filter(x=>!got.includes(x)&&dn[x]);
     return `<div class="item"><div class="msg">${esc(m.text)}</div><div class="small">${fmt(m.created_at)} · ${m.targets?"مخصوص":"للكل"}</div><div class="small ${miss.length?"warn":"ok"}">استلم ${got.filter(x=>dn[x]).length} من ${tg.filter(x=>dn[x]).length}${miss.length?" · لسه: "+miss.map(x=>esc(dn[x])).join("، "):" ✔"}</div></div>`;}).join("")||'<div class="small">لسه.</div>';
-  $("#orders").innerHTML=s.orders.filter(o=>o.status!=="reassigned").map(o=>{
+  $("#orders").innerHTML=s.orders.filter(o=>o.status!=="reassigned").slice(0,100).map(o=>{
     const tk=[o.received_at?"✔ وصلت":"",o.seen_at?"👁 شافها":"",o.accepted_at?"👍 قبلها":"",o.status==="declined"?"❌ اعتذر"+(o.decline_reason?" ("+esc(o.decline_reason)+")":""):"",o.status==="delivered"?"✅ خلصها "+fmt(o.delivered_at):""].filter(Boolean).join(" · ")||"⏳ لسه ما وصلتش";
     const re=o.status==="delivered"?"":`<select onchange="reas(${o.id},this)" style="margin:6px 0 0"><option value="">↪ حوّلها لسواق تاني...</option>${s.drivers.filter(d=>d.id!==o.driver_id).map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select>`;
-    return `<div class="item row"><div style="flex:1"><b>${esc(o.title)}</b>${o.note?`<div class="small">${esc(o.note)}</div>`:""}<div class="small">السواق: ${esc(dn[o.driver_id]||"—")} · الكود: <b dir="ltr">${esc(o.code)}</b></div><div class="${o.status==="delivered"?"ok":o.status==="declined"?"warn":""}">${tk}</div>${re}</div><button class="r s" onclick="delO(${o.id})">حذف</button></div>`;}).join("")||'<div class="small">مفيش طلبات.</div>';
+    return `<div class="item row"><div style="flex:1"><b>${esc(o.title)}</b>${o.note?`<div class="small">${esc(o.note)}</div>`:""}<div class="small">السواق: ${esc(dn[o.driver_id]||"—")}${pl[o.driver_id]?` <span class="plate">${esc(pl[o.driver_id])}</span>`:""} ${o.km?`· ${+o.km} كم`:""} · الكود: <b dir="ltr">${esc(o.code)}</b></div><div class="${o.status==="delivered"?"ok":o.status==="declined"?"warn":""}">${tk}</div>${re}</div><div><button class="s" onclick="setK(${o.id})" style="margin-bottom:6px">📏 كم</button><br><button class="r s" onclick="delO(${o.id})">حذف</button></div></div>`;}).join("")||'<div class="small">مفيش طلبات.</div>';
+  stats();
   const del=s.orders.filter(o=>o.status==="delivered").map(o=>o.id);if(known&&del.some(i=>!known.includes(i)))beep();known=del;
 }
+async function setK(id){const v=prompt("المسافة بالكيلو للمهمة دي:");if(v===null)return;const r=await api("a_km",{pin:PIN,id,km:v});toast(r.ok?"تم ✅":"حصلت مشكلة");load();}
+async function setP(id){const v=prompt("رقم لوحة السيارة:");if(!v)return;const r=await api("a_plate",{pin:PIN,id,plate:v});toast(r.ok?"تم ✅":"حصلت مشكلة");load();}
+function dur(m){if(m==null)return"—";if(m<1)return LANG==="en"?"<1 min":"أقل من دقيقة";m=Math.round(m);if(m<60)return m+(LANG==="en"?" min":" د");const h=Math.floor(m/60),r=m%60;if(h<24)return h+(LANG==="en"?"h ":" س ")+(r?r+(LANG==="en"?"m":" د"):"");const d=Math.floor(h/24);return d+(LANG==="en"?" d":" يوم");}
+function stats(){
+  if(!S)return;const days=+$("#per").value,since=days?Date.now()-days*864e5:0;
+  const rows=S.drivers.map(d=>{const os=S.orders.filter(o=>o.driver_id===d.id&&o.status!=="reassigned");
+    const done=os.filter(o=>o.status==="delivered"&&(!since||new Date(o.delivered_at)>=since));
+    const times=done.map(o=>{const a=o.accepted_at||o.created_at;return (new Date(o.delivered_at)-new Date(a))/6e4;}).filter(x=>x>=0);
+    const dec=os.filter(o=>o.status==="declined"&&(!since||new Date(o.declined_at||o.created_at)>=since)).length;
+    return {d,trips:done.length,km:done.reduce((a,o)=>a+(+o.km||0),0),avg:times.length?times.reduce((a,b)=>a+b,0)/times.length:null,best:times.length?Math.min(...times):null,dec};});
+  const T=rows.reduce((a,r)=>a+r.trips,0),K=rows.reduce((a,r)=>a+r.km,0),all=rows.filter(r=>r.avg!=null);
+  const A=all.length?all.reduce((a,r)=>a+r.avg*r.trips,0)/all.reduce((a,r)=>a+r.trips,0):null;
+  const open=S.orders.filter(o=>o.status==="pending").length;
+  $("#kpis").innerHTML=`<div class="kpi"><b>${T}</b><span class="small">مشوار اتنفذ</span></div><div class="kpi"><b dir="ltr">${Math.round(K*10)/10}</b><span class="small">كيلو متر</span></div><div class="kpi"><b>${dur(A)}</b><span class="small">متوسط وقت المهمة</span></div><div class="kpi"><b>${open}</b><span class="small">مهام شغالة دلوقتي</span></div>`;
+  const nm=r=>esc(r.d.name)+(r.d.plate?` <span class="plate">${esc(r.d.plate)}</span>`:"");
+  const board=(title,list,val,fmtv,note)=>{const mx=Math.max(...list.map(val),0)||1;
+    return `<div class="card"><h2>${title}</h2>${list.length?list.map((r,i)=>`<div class="lb"><span class="n">${["🥇","🥈","🥉"][i]||(i+1)+"."} ${esc(r.d.name)}</span><span class="bar"><i style="width:${Math.max(4,val(r)*100/mx)}%"></i></span><span class="v">${fmtv(r)}</span></div>`).join(""):'<div class="small">لسه مفيش بيانات.</div>'}${note?`<div class="small">${note}</div>`:""}</div>`;};
+  const byT=[...rows].sort((a,b)=>b.trips-a.trips||a.d.name.localeCompare(b.d.name)).filter(r=>r.trips>0);
+  const byK=[...rows].sort((a,b)=>b.km-a.km).filter(r=>r.km>0);
+  const byS=[...all].sort((a,b)=>a.avg-b.avg);
+  const mx=Math.max(...byS.map(r=>r.avg),1);
+  $("#boards").innerHTML=board("🚚 أكتر سواق عمل مشاوير",byT,r=>r.trips,r=>r.trips+" مشوار")+
+   board("📏 أكتر سواق قطع كيلومترات",byK,r=>r.km,r=>Math.round(r.km*10)/10+" كم","الكيلومترات بتتحسب من اللي بتدخله في خانة (كم) في الطلب.")+
+   `<div class="card"><h2>⚡ أسرع سواق في إنجاز المهمة</h2>${byS.length?byS.map((r,i)=>`<div class="lb"><span class="n">${["🥇","🥈","🥉"][i]||(i+1)+"."} ${esc(r.d.name)}</span><span class="bar"><i style="width:${Math.max(4,100-r.avg*100/mx+4)}%"></i></span><span class="v">${dur(r.avg)}</span></div>`).join(""):'<div class="small">لسه مفيش بيانات.</div>'}<div class="small">من لحظة قبول المهمة لحد ما يخلصها (متوسط).</div></div>`+
+   `<div class="card"><h2>📋 ملخص كل سواق</h2>${rows.length?rows.map(r=>`<div class="item"><b>${nm(r)}</b><div class="small">${r.trips} مشوار · ${Math.round(r.km*10)/10} كم · متوسط ${dur(r.avg)}${r.best!=null?" · أسرع مهمة "+dur(r.best):""}${r.dec?" · اعتذر "+r.dec:""}</div></div>`).join(""):'<div class="small">مفيش سواقين.</div>'}</div>`;
+}
+function tab(n){$("#pgMain").style.display=n===1?"":"none";$("#pgStats").style.display=n===2?"":"none";$("#tb1").className=n===1?"on":"";$("#tb2").className=n===2?"on":"";}
+$("#tb1").onclick=()=>tab(1);$("#tb2").onclick=()=>tab(2);$("#per").onchange=stats;
 async function reas(id,el){const v=el.value;if(!v)return;if(!confirm("تحويل المهمة للسواق ده بكود جديد؟")){el.value="";return;}const r=await api("a_reassign",{pin:PIN,id,driver_id:v});toast(r.ok?"اتحولت ✅ الكود الجديد: "+r.code:"حصلت مشكلة");load();}
 async function delD(id){if(confirm("حذف السواق؟")){await api("a_del_driver",{pin:PIN,id});load();}}
 async function delO(id){if(confirm("حذف الطلب؟")){await api("a_del_order",{pin:PIN,id});load();}}
@@ -45,10 +78,10 @@ $("#out").onclick=e=>{e.preventDefault();localStorage.removeItem("apin");PIN="";
 $("#send").onclick=async()=>{const text=$("#txt").value.trim();if(!text)return;const r=await api("a_send",{pin:PIN,text,targets:sel()});
   if(r.ok){toast("اتبعتت ✅ ("+r.pushed+" إشعار)");$("#txt").value="";load();}else toast("حصلت مشكلة");};
 $("#oadd").onclick=async()=>{const title=$("#otitle").value.trim();if(!title)return;
-  const r=await api("a_add_order",{pin:PIN,title,note:$("#onote").value,driver_id:$("#odrv").value||null,code:$("#ocode").value});
-  if(r.ok){toast("اتضاف. الكود: "+r.order.code);["#otitle","#onote","#ocode"].forEach(x=>$(x).value="");load();}else toast("حصلت مشكلة");};
-$("#dadd").onclick=async()=>{const name=$("#dname").value.trim();if(!name)return;const r=await api("a_add_driver",{pin:PIN,name,phone:$("#dphone").value});
-  if(r.ok){toast("الكود: "+r.driver.code);$("#dname").value="";$("#dphone").value="";load();}};
+  const r=await api("a_add_order",{pin:PIN,title,note:$("#onote").value,driver_id:$("#odrv").value||null,code:$("#ocode").value,km:$("#okm").value});
+  if(r.ok){toast("اتضاف. الكود: "+r.order.code);["#otitle","#onote","#ocode","#okm"].forEach(x=>$(x).value="");load();}else toast("حصلت مشكلة");};
+$("#dadd").onclick=async()=>{const name=$("#dname").value.trim();if(!name)return;const r=await api("a_add_driver",{pin:PIN,name,phone:$("#dphone").value,plate:$("#dplate").value});
+  if(r.ok){toast("الكود: "+r.driver.code);$("#dname").value="";$("#dphone").value="";$("#dplate").value="";load();}};
 $("#pushBtn").onclick=async()=>{const r=await enablePush(sub=>api("a_sub",{pin:PIN,subscription:sub}));
   if(r.ok){toast("تم ✅");$("#pushCard").style.display="none";}
   else $("#pushMsg").textContent={ios:"على الايفون: أضف الصفحة للشاشة الرئيسية وافتحها من الأيقونة وبعدين فعّل.",unsupported:"المتصفح مش بيدعم الإشعارات.",denied:"الإشعارات متمنوعة من الإعدادات.",server:"حصلت مشكلة."}[r.err]||"";};

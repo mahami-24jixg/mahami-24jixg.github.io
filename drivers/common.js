@@ -26,22 +26,35 @@ async function enablePush(sendSub){
 }
 function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)();const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.setValueAtTime(.2,c.currentTime);o.start();o.stop(c.currentTime+.35);}catch(e){}if(navigator.vibrate)navigator.vibrate([200,100,200]);}
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
-const CSS=`*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#0f172a;color:#e2e8f0;padding:14px;max-width:560px;margin:auto}
-h1{font-size:20px;margin:6px 0 12px}h2{font-size:16px;margin:0 0 10px;color:#93c5fd}
-.card{background:#1e293b;border-radius:14px;padding:14px;margin-bottom:12px}
-input,textarea,select{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:16px;margin-bottom:8px;font-family:inherit}
-button{background:#2563eb;color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:16px;font-family:inherit;cursor:pointer}
-button.g{background:#16a34a}button.r{background:#dc2626}button.s{background:#334155;padding:8px 12px;font-size:14px}button.big{width:100%;padding:16px;font-size:18px}
-.item{border-top:1px solid #334155;padding:10px 0}.item:first-child{border-top:0}.small{font-size:13px;color:#94a3b8}
-.new{border-right:4px solid #f59e0b;padding-right:8px}.ok{color:#4ade80}.warn{color:#fbbf24}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.chip{background:#334155;border-radius:20px;padding:6px 12px;font-size:14px}.msg{white-space:pre-wrap;font-size:17px}
+const CSS=`*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#080c1c;color:#e6ebff;padding:16px 14px 40px;max-width:600px;margin:auto;min-height:100vh;position:relative}
+body:before,body:after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(90px);opacity:.45;pointer-events:none}
+body:before{width:320px;height:320px;background:#14b8a6;top:-80px;right:-80px}
+body:after{width:340px;height:340px;background:#8b5cf6;bottom:-100px;left:-100px}
+h1{font-size:22px;margin:8px 0 14px;background:linear-gradient(90deg,#5eead4,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
+h2{font-size:16px;margin:0 0 10px;color:#c4b5fd}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+input,textarea,select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(8,12,28,.6);color:#fff;font-size:16px;margin-bottom:8px;font-family:inherit}
+input:focus,textarea:focus,select:focus{outline:2px solid #14b8a6;border-color:transparent}
+button{background:linear-gradient(135deg,#14b8a6,#8b5cf6);color:#fff;border:0;border-radius:12px;padding:12px 16px;font-size:16px;font-family:inherit;cursor:pointer;font-weight:600}
+button.g{background:linear-gradient(135deg,#10b981,#14b8a6)}button.r{background:linear-gradient(135deg,#ef4444,#f97316)}button.s{background:rgba(255,255,255,.12);padding:8px 12px;font-size:14px;font-weight:500}
+button.g.s{background:linear-gradient(135deg,#10b981,#14b8a6)}button.r.s{background:linear-gradient(135deg,#ef4444,#f97316)}button.big{width:100%;padding:15px;font-size:17px}
+.item{border-top:1px solid rgba(255,255,255,.09);padding:12px 0}.item:first-child{border-top:0}.small{font-size:13px;color:#8e9ac0}
+.new{border-right:4px solid #f59e0b;padding-right:8px}.ok{color:#34d399}.warn{color:#fbbf24}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{background:rgba(255,255,255,.1);border-radius:20px;padding:6px 12px;font-size:14px}.msg{white-space:pre-wrap;font-size:17px}
+.plate{display:inline-block;background:#fff;color:#111;border:2px solid #111;border-radius:6px;padding:1px 8px;font-size:13px;font-weight:700;letter-spacing:1px;direction:ltr}
+.tabs{display:flex;gap:6px;margin-bottom:14px;background:rgba(255,255,255,.06);border-radius:14px;padding:4px}
+.tabs button{flex:1;background:transparent;font-weight:500;padding:10px}.tabs button.on{background:linear-gradient(135deg,#14b8a6,#8b5cf6);font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+.kpi{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:12px}.kpi b{display:block;font-size:26px;background:linear-gradient(90deg,#5eead4,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lb{display:flex;align-items:center;gap:10px;margin:8px 0}.lb .n{flex:0 0 112px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb .bar{flex:1;height:12px;background:rgba(255,255,255,.08);border-radius:8px;overflow:hidden}.lb .bar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#14b8a6,#8b5cf6)}.lb .v{flex:0 0 74px;font-size:13px;color:#c4b5fd;text-align:left;direction:ltr}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#000;color:#fff;padding:12px 18px;border-radius:12px;display:none;z-index:9}`;
 document.head.insertAdjacentHTML("beforeend","<style>"+CSS+"</style>");
 function toast(t){let e=$("#toast");if(!e){e=document.createElement("div");e.id="toast";document.body.appendChild(e);}e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3500);}
 
 /* ===== Arabic / English ===== */
 const EN={
-"🚚 سواقين المشروع":"🚚 Project Drivers","سواقين المشروع":"Project Drivers","دخول السواق":"Driver login","اكتب الكود اللي المسؤول اداهولك.":"Enter the code the manager gave you.","الكود":"Code","دخول":"Log in","الكود غلط":"Wrong code","🔔 فعّل الإشعارات":"🔔 Enable notifications","📢 التعليمات":"📢 Instructions","مفيش تعليمات لسه.":"No instructions yet.","✔ تم الاستلام":"✔ Received","✔ استلمت":"✔ Received","📦 تسليم طلب":"📦 Deliver an order","امسح الباركود أو اكتب الكود اللي على الطلب.":"Scan the barcode or type the order code.","📷 مسح الباركود":"📷 Scan barcode","كود الطلب":"Order code","تم التسليم":"Delivered","طلباتي":"My orders","مفيش طلبات.":"No orders.","خروج":"Log out","👍 قبلت":"👍 Accept","مش متاح":"Not available","عندي مهمة تانية":"I have another task","✔ خلصت المهمة":"✔ Task done","⏳ مستنية ردك":"⏳ Waiting for your reply","👍 قبلتها":"👍 Accepted","🚚 أهلاً":"🚚 Hello",
+"🏠 الرئيسية":"🏠 Home","📊 إحصائيات":"📊 Statistics","📊 إحصائيات السواقين":"📊 Driver statistics","كل الفترة":"All time","آخر 30 يوم":"Last 30 days","آخر 7 أيام":"Last 7 days","مشوار اتنفذ":"Trips completed","كيلو متر":"Kilometres","متوسط وقت المهمة":"Avg task time","مهام شغالة دلوقتي":"Open tasks now","🚚 أكتر سواق عمل مشاوير":"🚚 Most trips","📏 أكتر سواق قطع كيلومترات":"📏 Most kilometres","⚡ أسرع سواق في إنجاز المهمة":"⚡ Fastest to finish a task","📋 ملخص كل سواق":"📋 Per-driver summary","لسه مفيش بيانات.":"No data yet.","من لحظة قبول المهمة لحد ما يخلصها (متوسط).":"From accepting the task until finishing it (average).","الكيلومترات بتتحسب من اللي بتدخله في خانة (كم) في الطلب.":"Kilometres come from the km you enter on each order.","المسافة بالكيلو (اختياري)":"Distance in km (optional)","رقم لوحة السيارة (مثال: أ ب ج 1234)":"Car plate number (e.g. ABC 1234)","+ لوحة":"+ plate","📏 كم":"📏 km","المسافة بالكيلو للمهمة دي:":"Distance in km for this task:","رقم لوحة السيارة:":"Car plate number:","🚚 سواقين المشروع":"🚚 Project Drivers","سواقين المشروع":"Project Drivers","دخول السواق":"Driver login","اكتب الكود اللي المسؤول اداهولك.":"Enter the code the manager gave you.","الكود":"Code","دخول":"Log in","الكود غلط":"Wrong code","🔔 فعّل الإشعارات":"🔔 Enable notifications","📢 التعليمات":"📢 Instructions","مفيش تعليمات لسه.":"No instructions yet.","✔ تم الاستلام":"✔ Received","✔ استلمت":"✔ Received","📦 تسليم طلب":"📦 Deliver an order","امسح الباركود أو اكتب الكود اللي على الطلب.":"Scan the barcode or type the order code.","📷 مسح الباركود":"📷 Scan barcode","كود الطلب":"Order code","تم التسليم":"Delivered","طلباتي":"My orders","مفيش طلبات.":"No orders.","خروج":"Log out","👍 قبلت":"👍 Accept","مش متاح":"Not available","عندي مهمة تانية":"I have another task","✔ خلصت المهمة":"✔ Task done","⏳ مستنية ردك":"⏳ Waiting for your reply","👍 قبلتها":"👍 Accepted","🚚 أهلاً":"🚚 Hello",
 "تم تفعيل الإشعارات ✅":"Notifications enabled ✅","الكاميرا مش مسموحة":"Camera not allowed","الكود مش موجود أو مش بتاعك":"Code not found or not yours","الطلب ده اتسلم قبل كده":"This order was already delivered","اكتب الكود":"Enter the code","حصلت مشكلة":"Something went wrong","حصلت مشكلة، جرب تاني.":"Something went wrong, try again.","حصلت مشكلة.":"Something went wrong.","تأكيد إنك خلصت المهمة؟":"Confirm you finished the task?","👍 اتسجل":"👍 Saved","اتسجل، اتبلغ المسؤول":"Saved, the manager was notified","المتصفح ده مش بيدعم الإشعارات.":"This browser does not support notifications.","المتصفح مش بيدعم الإشعارات.":"This browser does not support notifications.","الإشعارات متمنوعة. فعّلها من إعدادات المتصفح.":"Notifications are blocked. Enable them in browser settings.","الإشعارات متمنوعة من الإعدادات.":"Notifications are blocked in settings.",
 "على الايفون: دوس زرار المشاركة ثم «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من الأيقونة وبعدين فعّل الإشعارات.":"On iPhone: tap Share, then “Add to Home Screen”, open the app from its icon, then enable notifications.",
 "على الايفون: أضف الصفحة للشاشة الرئيسية وافتحها من الأيقونة وبعدين فعّل.":"On iPhone: add the page to the Home Screen, open it from the icon, then enable.",
@@ -50,7 +63,7 @@ const EN={
 const RULES=[
 [/^استلم (\d+) من (\d+)( ✔)?$/,(m)=>"Received "+m[1]+" of "+m[2]+(m[3]||"")],
 [/^لسه: (.*)$/,(m)=>"Pending: "+m[1].replace(/،/g,",")],
-[/^السواق: (.*)$/,(m)=>"Driver: "+m[1]],[/^الكود: (.*)$/,(m)=>"Code: "+m[1]],[/^آخر ظهور: (.*)$/,(m)=>"Last seen: "+m[1]],
+[/^(\d+) مشوار$/,m=>m[1]+" trips"],[/^(.*) كم$/,m=>m[1]+" km"],[/^السواق: (.*)$/,(m)=>"Driver: "+m[1]],[/^الكود: (.*)$/,(m)=>"Code: "+m[1]],[/^آخر ظهور: (.*)$/,(m)=>"Last seen: "+m[1]],
 [/^✅ خلصها (.*)$/,(m)=>"✅ Finished "+m[1]],[/^✅ اتسلم (.*)$/,(m)=>"✅ Delivered "+m[1]],
 [/^❌ اعتذر(?: \((.*)\))?$/,(m)=>"❌ Declined"+(m[1]?" ("+tr(m[1])+")":"")],[/^❌ اعتذرت(?: \((.*)\))?$/,(m)=>"❌ Declined"+(m[1]?" ("+tr(m[1])+")":"")],
 [/^✅ تم تسجيل التسليم: (.*)$/,(m)=>"✅ Delivery recorded: "+m[1]],[/^✅ اتسجل: (.*)$/,(m)=>"✅ Saved: "+m[1]],
